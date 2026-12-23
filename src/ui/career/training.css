@@ -1,0 +1,40 @@
+/* Training, game review and the opening book. */
+.train { margin-inline: auto; gap: 16px; }
+.train h3 { margin: 0; font: 700 19px Georgia, serif; color: #ffe08a; } .train p { margin: 0; line-height: 1.45; } .train a { color: #9fc0f0; }
+.train-small { color: var(--muted); font-size: 13px; }
+.train-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.train-stack, .train-side { display: grid; gap: 14px; align-content: start; min-width: 0; } .train > .train-stack { width: 100%; } .train-stack section, .train-side section { gap: 8px; }
+.train-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; width: 100%; align-items: start; } .train-cols > * { min-width: 0; }
+.train-board { position: relative; display: grid; gap: 10px; width: min(100%, max(300px, calc(100vh - 260px))); justify-self: center; margin-inline: auto; }
+.train-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; justify-content: center; color: #cfe0fb; font-size: 14px; }
+.train-coach { width: 100%; }
+.train-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 12px; width: 100%; }
+.train-card { display: grid; gap: 6px; align-content: start; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--panel-edge); background: linear-gradient(180deg, rgba(28,34,48,.92), rgba(14,18,27,.92)); color: var(--text); cursor: pointer; }
+.train-card:hover:not(:disabled), .train-card:focus-visible { border-color: #ffe08a; box-shadow: 0 0 22px rgba(255,210,90,.25); } .train-card:disabled { cursor: default; opacity: .62; }
+.train-card b { font-size: 16px; } .train-card span { font-size: 14px; color: #cfe0fb; } .train-card small { color: #ffe08a; } .train-card em { font-size: 13px; font-style: normal; color: #ffb4a8; } .train-card:not(:disabled) em { color: var(--muted); }
+.train .note.good { background: rgba(47,158,107,.3); } .train .note { font-size: 14px; } .train-side .note { display: grid; gap: 8px; } .train-side .note:not(:has(> div, > button)) { display: block; }
+.train-type { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); } .train-type label { display: flex; gap: 8px; align-items: center; }
+.train-type input { width: 84px; color: var(--text); background: #0b1226; border: 1px solid var(--panel-edge); border-radius: 8px; padding: 6px 10px; font-size: 16px; } .train-type input:focus { outline: 2px solid #ffe08a; } .train-type input[aria-invalid="true"] { border-color: var(--red); }
+.train .pill:disabled { opacity: .4; cursor: default; } .train .pill.on { background: linear-gradient(180deg, #ffe08a, #d9a521); color: #1b1200; }
+.train-line { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.train-san { background: none; border: 0; border-radius: 5px; padding: 5px 6px; color: var(--text); font-weight: 600; cursor: pointer; } .train-san:hover { background: rgba(111,166,238,.2); } .train-san.on { background: #ffe08a; color: #1b1200; }
+.train-link { background: none; border: 0; padding: 2px 0; color: #ffe08a; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.train-eval { display: grid; gap: 4px; font-size: 13px; color: #cfe0fb; } .train-eval > div { height: 8px; border-radius: 4px; overflow: hidden; background: #46506a; } .train-eval i { display: block; height: 100%; background: #ffe08a; transition: width .25s; }
+.train-moves { flex: none; max-height: 190px; min-height: 0; position: relative; } .train-moves b { margin-left: 3px; } .train-moves .on b { color: inherit; }
+.train-flip { justify-self: start; }
+.train-part { display: grid; gap: 10px; font-size: 14px; }
+.train-item { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.25); border: 1px solid var(--panel-edge); }
+.train-clock { display: grid; gap: 2px; max-height: 300px; overflow-y: auto; }
+.train-clock button { display: grid; grid-template-columns: 76px minmax(30px, 1fr) 74px 66px; gap: 8px; align-items: center; background: none; border: 0; border-radius: 6px; padding: 4px 6px; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; } .train-clock button:hover { background: rgba(111,166,238,.2); }
+.train-clock i { height: 8px; } .train-clock i b { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: #6d84b3; } .train-clock .paid i b { background: var(--green); } .train-clock .wasted i b, .train-clock .hurried i b { background: var(--red); }
+.train-clock small { color: var(--muted); } .train-clock .paid small { color: #67d49b; } .train-clock .wasted small, .train-clock .hurried small { color: #ff8f8f; }
+.train-hits { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; } .train-hits button { display: grid; gap: 2px; text-align: left; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--panel-edge); background: rgba(0,0,0,.25); color: var(--text); cursor: pointer; } .train-hits button:hover { border-color: #ffe08a; } .train-hits small { color: var(--muted); overflow-wrap: anywhere; }
+.train-done { display: grid; gap: 14px; justify-items: center; text-align: center; font-size: 16px; } .train-done ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 18px; } .train-done .wrap { justify-content: center; }
+.train-book { display: grid; gap: 8px; justify-items: start; } .train-book table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; } .train-book caption { text-align: left; color: var(--muted); padding-bottom: 6px; }
+.train-book th, .train-book td { padding: 5px 4px; text-align: right; border-bottom: 1px solid rgba(111,166,238,.12); } .train-book th:first-child { text-align: left; } .train-book thead th { font-size: 11px; color: var(--muted); }
+.train-book tbody th { font-size: 14px; } .train-book tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; } .train-book td[style] { background: linear-gradient(90deg, rgba(255,224,138,.2) var(--share), transparent var(--share)); }
+.train-bag { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .train-bag small { color: var(--muted); flex: 1; }
+.train-fans { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; } .train-fans li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; } .train-fans li > b { color: #ffe08a; }
+@media (max-width: 980px) { .train-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; } .train-board { width: 100%; max-width: 620px; } }
+@media (max-width: 480px) { .train { padding: 16px 10px; } .train .menu-heading { font-size: 12px; letter-spacing: .14em; text-align: center; } .train .menu-back { padding: 8px 4px; } .train .menu-back.ghost { display: none; } .train-clock button { grid-template-columns: 66px minmax(20px, 1fr) 66px 58px; gap: 5px; } .train .promote button { width: 62px; height: 62px; } }
+@media (prefers-reduced-motion: reduce) { .train-eval i { transition: none; } }

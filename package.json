@@ -1,0 +1,34 @@
+{
+  "name": "mccade-chess-league",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "career-sim": "tsx src/cli/careerSim.ts",
+    "league-sim": "tsx src/cli/leagueSim.ts",
+    "insight-match": "tsx src/cli/insightMatch.ts",
+    "insight-check": "tsx src/cli/insightCheck.ts",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "bot-match": "tsx src/cli/botMatch.ts"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "flag-icons": "^7.9.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "stockfish": "^19.0.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}
