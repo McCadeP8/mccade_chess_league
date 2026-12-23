@@ -6,6 +6,8 @@ A single-player chess career game that runs in your browser. Start as an unknown
 
 > **Road to GM:** Local → NM → IM → GM → Candidates → World Champion
 
+**Play it:** https://mccadep8.github.io/mccade_chess_league/. Every push to `main` publishes a new version.
+
 ## Status
 
 Playable from the first club night to the World Championship. ✅ in the code. The [build plan](#build-plan) records how each part works and why.
