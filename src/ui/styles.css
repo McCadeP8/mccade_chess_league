@@ -230,6 +230,12 @@ button:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
 
 .piece { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 1.5px rgba(0,0,0,.4)); }
 .piece-w { --fill: var(--w-fill); --shade: var(--w-shade); --edge: var(--w-edge); } .piece-b { --fill: var(--b-fill); --shade: var(--b-shade); --edge: var(--b-edge); }
+/* Grandmaster pieces: each part shaded across, with a thin dark edge. */
+.s-light { stop-color: color-mix(in srgb, var(--fill) 45%, #fff); } .s-fill { stop-color: var(--fill); } .s-shade { stop-color: var(--shade); } .s-edge { stop-color: color-mix(in srgb, var(--fill) 45%, var(--shade)); }
+.piece-b .s-light { stop-color: color-mix(in srgb, var(--fill) 62%, #fff); }
+.carved > * { fill: var(--turned); stroke: var(--edge); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; } .carved > .ball { fill: var(--ball); }
+.carved > .mane { fill: color-mix(in srgb, var(--shade) 55%, transparent); stroke: none; } .carved > .line { fill: none; stroke: var(--edge); stroke-width: 2.6; } .carved > .dot { fill: var(--edge); stroke: none; }
+.piece-b .carved > * { stroke: color-mix(in srgb, var(--fill) 55%, #fff); stroke-width: 1.1; } .piece-b .carved > .mane { stroke: none; } .piece-b .carved > .line { stroke-width: 1.8; } .piece-b .carved > .dot { fill: color-mix(in srgb, var(--fill) 20%, #fff); stroke: none; }
 .piece .solid > * { fill: var(--fill); stroke: var(--edge); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
 .piece-b .solid > * { stroke: color-mix(in srgb, var(--fill) 45%, #fff); stroke-width: 1.7; paint-order: stroke; }
 .piece-b { filter: drop-shadow(0 0 .7px #000) drop-shadow(0 2px 1.5px rgba(0,0,0,.45)); }

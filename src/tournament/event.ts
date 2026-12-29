@@ -97,6 +97,13 @@ export function roundView(state: EventState, fraction: number): RoundGame[] {
   return run.live.filter((g) => g.step === run.step && g.white !== USER && g.black !== USER)
     .map((g) => ({ white: g.white, black: g.black, board: g.board ?? 1, tc: g.tc, kind: g.kind, armageddon: !!g.armageddon, score: g.at <= fraction ? g.score : null }));
 }
+/** A game beside the user's with its result, decided but perhaps not shown yet, and how far into the user's game it ends: what a board to watch is made from. Never show the score before then. */
+export interface RoundScript { readonly white: number; readonly black: number; readonly board: number; readonly score: GameLog["score"]; readonly at: number; readonly seed: string }
+export function roundScripts(state: EventState): RoundScript[] {
+  const { run } = open(state);
+  return run.live.filter((g) => g.step === run.step && g.white !== USER && g.black !== USER)
+    .map((g) => ({ white: g.white, black: g.black, board: g.board ?? 1, score: g.score, at: g.at, seed: `${state.seed}|${state.actions.length}|${g.white}|${g.black}|${g.board ?? 1}` }));
+}
 export interface RoundPairings { readonly round: number; readonly pairs: readonly (readonly [white: number, black: number])[] }
 /** The round about to be played (or the last one, once it is over). In matches, the first name is the better seed. Round robins can also show later rounds. */
 export function pairings(state: EventState, round?: number): RoundPairings {

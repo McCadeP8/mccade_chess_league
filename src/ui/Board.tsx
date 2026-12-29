@@ -39,12 +39,14 @@ interface Props {
   /** A piece with somewhere to go was picked up. */
   readonly onPick?: (square: Square) => void;
   /** Opening moves you know, the main one bold. */
-  readonly arrows?: readonly { readonly from: string; readonly to: string; readonly main: boolean }[];
+  readonly arrows?: readonly { readonly from: string; readonly to: string; readonly main: boolean; readonly tone?: "best" | "bad" }[];
+  /** A small mark on the corner of a square, such as a move's grade. */
+  readonly badge?: { readonly square: string; readonly text: string; readonly className: string } | null;
   /** Squares whose piece starts a tactic, and whose piece is about to be lost. */
   readonly glow?: readonly string[]; readonly pulse?: readonly string[];
 }
 
-export function Board({ look, pieces, flipped = false, lastMove, check, premove, dots = true, movable = null, targets, onMove, onCancel, only = null, held: forced = false, onPick, arrows = [], glow = [], pulse = [] }: Props) {
+export function Board({ look, pieces, flipped = false, lastMove, check, premove, dots = true, movable = null, targets, onMove, onCancel, only = null, held: forced = false, onPick, arrows = [], badge, glow = [], pulse = [] }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<Square | null>(null);
   const [drag, setDrag] = useState<{ from: Square; x: number; y: number; moved: boolean; again: boolean } | null>(null);
@@ -107,14 +109,15 @@ export function Board({ look, pieces, flipped = false, lastMove, check, premove,
         })}
         {arrows.length > 0 && (
           <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
-            {arrows.map(({ from, to, main }) => {
+            {arrows.map(({ from, to, main, tone }) => {
               const a = place(from), b = place(to), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, w = main ? 0.1 : 0.05, head = main ? 0.36 : 0.24;
               const x0 = a.x + 0.5 + ux * 0.3, y0 = a.y + 0.5 + uy * 0.3, x1 = b.x + 0.5 - ux * 0.12, y1 = b.y + 0.5 - uy * 0.12, bx = x1 - ux * head, by = y1 - uy * head;
               const at = (x: number, y: number, k: number) => `${x - uy * k},${y + ux * k}`;
-              return <polygon key={from + to} className={main ? "main" : ""} points={[at(x0, y0, w), at(bx, by, w), at(bx, by, head / 2), `${x1},${y1}`, at(bx, by, -head / 2), at(bx, by, -w), at(x0, y0, -w)].join(" ")} />;
+              return <polygon key={from + to} className={`${main ? "main" : ""}${tone ? ` ${tone}` : ""}`} points={[at(x0, y0, w), at(bx, by, w), at(bx, by, head / 2), `${x1},${y1}`, at(bx, by, -head / 2), at(bx, by, -w), at(x0, y0, -w)].join(" ")} />;
             })}
           </svg>
         )}
+        {badge && <span className={`badge ${badge.className}`} aria-hidden="true" style={{ left: `${(place(badge.square).x + 1) * 12.5}%`, top: `${place(badge.square).y * 12.5}%` }}>{badge.text}</span>}
       </div>
       <div className="ranks" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i}>{flipped ? i + 1 : 8 - i}</span>)}</div>
       <div className="files" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i}>{FILES[flipped ? 7 - i : i]}</span>)}</div>

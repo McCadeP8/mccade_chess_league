@@ -25,6 +25,8 @@ export const TUNE = {
   pace: [[0, 1.2], [20, 1], [60, 0.45], [75, 0.2], [85, 0.11], [99, 0.09]] as readonly (readonly [number, number])[],
   /** A safe, simple move turns green after `base` minutes, and grow ^ sharp times as long for a sharp one. The colour starts to show `from` of the way there. */
   like: { base: 8, grow: 1.28, from: 0.35 },
+  /** The move that starts a combination is fully green this many times as late as its signal. The moves after it take `followMs`, whatever your skill. */
+  combo: { after: 1.3, from: 0.9, followMs: 1000 },
   reach: [4, 14] as const,
   signal: { danger: 1, mate: 1, onlyMove: 2, tactic: 4 },
   early: { depth: 4, times: 0.6 }, late: { depth: 14, times: 1.5 },
@@ -75,6 +77,21 @@ export function jumpSizes(budgetMinutes: number): number[] {
     above = FRIENDLY.filter((s) => s > above).reduce((best, s) => (Math.abs(Math.log(s / want)) < Math.abs(Math.log(best / want)) ? s : best));
     return above * 1000;
   });
+}
+
+/**
+ * Whether a position carries on a combination: you started a tactic or a mate last move, and this is the rest of it.
+ * `played` is your last move and `reply` the answer to it, both in SAN.
+ */
+export function followsUp(before: PositionAnalysis | null | undefined, played: string, reply: string, now: PositionAnalysis): boolean {
+  if (!before) return false;
+  if (before.mate?.side === "you" && now.mate?.side === "you" && now.mate.moves < before.mate.moves) return true;
+  const move = before.moves.find((m) => m.san === played);
+  if (!move || move.loss >= 5 || (!before.tactic && !before.followUp && before.mate?.side !== "you")) return false;
+  if (now.tactic || now.mate?.side === "you") return true;
+  // Collecting what was won, just as planned.
+  const next = now.moves.find((m) => m.uci === now.best)!.san;
+  return /[x+#]/.test(next) && before.bestLine[0] === played && before.bestLine[1] === reply && before.bestLine[2] === next;
 }
 
 const share = (skill: number) => Math.max(0, Math.min(99, skill)) / 99;
@@ -136,6 +153,13 @@ export function schedule(a: PositionAnalysis, { skills, seed, budgetMinutes, slo
     if (m.sharp === undefined || (m.likedFrom ?? 0) > reachOf(calculation)) continue;
     const at = Math.max(when(TUNE.like.base * TUNE.like.grow ** m.sharp, m.sharp >= 3 ? calculation : top, `like ${m.uci}`), m === best ? release * 1.2 : 0);
     if (at < Infinity) likings.push({ uci: m.uci, from: at * TUNE.like.from, at });
+  }
+  // Once you see that there is a combination, you soon see its first move; and its later moves were part of the plan.
+  const shown = signals.find((s) => s.kind === "tactic" || (s.kind === "mate" && s.side === "you")), soon = a.followUp ? TUNE.combo.followMs : shown ? shown.at * TUNE.combo.after : Infinity;
+  const own = likings.findIndex((l) => l.uci === a.best);
+  if (soon < (likings[own]?.at ?? Infinity)) {
+    if (own >= 0) likings.splice(own, 1);
+    likings.push({ uci: a.best, from: a.followUp ? 0 : shown!.at * TUNE.combo.from, at: soon });
   }
   likings.sort((x, y) => x.at - y.at);
   const least = shortest(top), crossings: Crossing[] = [];

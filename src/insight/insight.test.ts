@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SKILLS, type Skills } from "../career/types";
 import type { MoveFacts, PositionAnalysis } from "./analyse";
-import { budgetOf, effectiveMs, helpedBy, insightAt, jumpSizes, lastUsefulAt, reachOf, schedule, shortest, type Schedule } from "./insight";
+import { budgetOf, effectiveMs, followsUp, helpedBy, insightAt, jumpSizes, lastUsefulAt, reachOf, schedule, shortest, type Schedule } from "./insight";
 import { boardOf, exchange, hangs, indexOf, swing } from "./see";
 import { addSolo, NO_SOLO, ratingFor, soloLoss, soloStrength } from "./solo";
 
@@ -119,11 +119,12 @@ describe("moves that turn green", () => {
       }
     });
   });
-  it("take longer in sharp lines than for safe, simple moves", () => {
+  it("take longer in sharp lines than for safe, simple moves, unless a signal gives the combination away", () => {
+    const unsigned = (name: string, san: string, skill: number, seed: number) => schedule({ ...P[name]!, tactic: null, mate: null }, { skills: skillsAt(skill), seed, budgetMinutes: 110 }).likings.find((l) => l.uci === move(name, san).uci)?.at ?? Infinity;
     for (const seed of SEEDS) for (const skill of [60, 99]) {
       // Saving an attacked bishop is easy to trust; giving up the queen to win takes proof.
-      expect(green("attacked", "Bb3", skill, seed) * 2).toBeLessThan(green("sacrifice", "Nxe5", skill, seed));
-      expect(green("start", "e4", skill, seed) * 2).toBeLessThan(green("mate", "Qh6+", skill, seed));
+      expect(green("attacked", "Bb3", skill, seed) * 2).toBeLessThan(unsigned("sacrifice", "Nxe5", skill, seed));
+      expect(green("start", "e4", skill, seed) * 2).toBeLessThan(unsigned("mate", "Qh6+", skill, seed));
     }
     const two = { ...P.start!, moves: P.start!.moves.map((m) => (m.san === "d4" ? { ...m, sharp: 6 } : m)) };
     for (const seed of SEEDS) { const l = schedule(two, { skills: skillsAt(99), seed, budgetMinutes: 110 }).likings; expect(l.at(-1)!.uci).toBe("d2d4"); }
@@ -230,5 +231,32 @@ describe("solo strength", () => {
     expect(soloStrength(NO_SOLO)).toBeNull();
     expect(many(15)).toBeGreaterThan(many(60));
     expect(ratingFor(1000)).toBeLessThanOrEqual(800);
+  });
+});
+
+describe("combinations", () => {
+  const best = (a: PositionAnalysis) => a.moves.find((m) => m.uci === a.best)!;
+  it("turn green soon after the signal that announces them", () => {
+    for (const name of ["tactic", "fork", "mate"]) for (const seed of SEEDS) {
+      const s = plan(name, 60, seed), a = P[name]!, sign = s.signals.find((x) => x.kind === "tactic" || (x.kind === "mate" && x.side === "you"));
+      if (sign) expect(s.likings.find((l) => l.uci === a.best)!.at).toBeLessThanOrEqual(sign.at * 1.3 + 1);
+    }
+  });
+  it("show their later moves within a second, at any skill", () => {
+    for (const skill of [20, 99]) {
+      const s = schedule({ ...P.tactic!, followUp: true }, { skills: skillsAt(skill), seed: 1, budgetMinutes: 110 });
+      expect(insightAt(s, 1000).list.find((m) => m.uci === P.tactic!.best)!.liked).toBe(1);
+    }
+  });
+  it("are only followed up by someone who started them", () => {
+    const now = P.tactic!, first = best(now), bad = now.moves.find((m) => m.loss >= 150)!;
+    expect(now.tactic).not.toBeNull();
+    expect(followsUp(now, first.san, "any", now)).toBe(true);
+    expect(followsUp(now, bad.san, "any", now)).toBe(false);
+    expect(followsUp(P.quiet, best(P.quiet!).san, "any", now)).toBe(false);
+    expect(followsUp(undefined, first.san, "any", now)).toBe(false);
+    const mate = (moves: number) => ({ ...P.mate!, mate: { side: "you" as const, moves, depth: 3 } });
+    expect(followsUp(mate(2), "x", "y", mate(1))).toBe(true);
+    expect(followsUp(mate(2), "x", "y", mate(2))).toBe(false);
   });
 });

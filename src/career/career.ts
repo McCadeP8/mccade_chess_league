@@ -7,6 +7,7 @@
 import { createRng } from "../chess/rng";
 import { expectedScore, type Score } from "../game/elo";
 import type { Played } from "../insight/afterGame";
+import type { Scan } from "../insight/scan";
 import { EMPTY_BAG, learnLine, type Bag } from "../insight/bag";
 import { soloStrength } from "../insight/solo";
 import { SPEEDS, type Ratings, type Speed } from "../players/pool";
@@ -33,6 +34,7 @@ export interface StoredGame extends CareerGame {
   readonly id: number; readonly color: "w" | "b"; readonly how: string; readonly label: string; readonly tc: string; readonly moves: readonly string[]; readonly opponentTitle: AnyTitle;
   readonly times?: readonly { readonly ply: number; readonly spentMs: number; readonly clockMs: number }[]; review?: Review; readonly awards: readonly Award[]; readonly budgetMs?: number;
   /** For the statistics, and kept when the review is not: your rating as it began, the opening, the clock and how well you played. */ readonly elo?: number; readonly opening?: string; readonly clock?: ClockNumbers; readonly quality?: QualityNumbers;
+  /** Every position of the game as the engine sees it, kept as long as the review. */ readonly scan?: Scan;
   /** How you were thinking, until the review has been made from it. */ readonly insight?: Played;
 }
 export interface GameReport {
@@ -159,7 +161,7 @@ export class Career {
       id: (d.games[0]?.id ?? 0) + 1, ...dateOf(this.world), event: placement ? "placement" : a!.entry.event, label: placement ? turn.label : `${a!.state.spec.name}, ${turn.label}`, opponent: them.id, opponentName: them.name, opponentTitle: them.title,
       opponentElo: (a?.start[them.id] ?? them.ratings)[turn.speed], elo: (placement ? this.me.ratings : a!.start[USER] ?? this.me.ratings)[turn.speed], opening: openingName(r.moves), ...(clock && { clock }), speed: turn.speed, tc: turn.tc, color: turn.color, score: r.score, how: r.how, moves: r.moves, awards: placement ? [] : r.awards ?? [], ...(r.times && { times: r.times }), ...(r.timeUsed !== undefined && { timeUsed: r.timeUsed }), ...(r.budgetMs && { budgetMs: r.budgetMs }), ...(r.insight && { insight: r.insight }),
     };
-    d.games = [game, ...d.games].map((g, i) => { if (i < KEEP_REVIEWS || (!g.review && !g.times)) return g; const { review: _r, times: _t, insight: _i, ...rest } = g; return rest as StoredGame; });
+    d.games = [game, ...d.games].map((g, i) => { if (i < KEEP_REVIEWS || (!g.review && !g.times && !g.scan)) return g; const { review: _r, times: _t, insight: _i, scan: _s, ...rest } = g; return rest as StoredGame; });
     if (placement) { this.placed(r.score); return { game, summary: null }; }
     d.skills = applyAwards(d.skills, r.awards ?? []);
     if (r.bag) d.bag = r.bag;
@@ -170,6 +172,7 @@ export class Career {
   }
   /** Games still waiting for their review, the latest first. */
   get unreviewed(): StoredGame[] { return this.data.games.filter((g) => g.insight); }
+  attachScan(gameId: number, scan: Scan): void { this.data.games = this.data.games.map((g) => (g.id === gameId ? { ...g, scan } : g)); }
   /** Part of a review, to show while the rest is worked out. */
   previewReview(gameId: number, review: Review): void { this.data.games = this.data.games.map((g) => (g.id === gameId ? { ...g, review } : g)); }
   /** What the analysis after a game found: the review, new puzzles, points, and your moves without help. Counts once. */

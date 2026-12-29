@@ -25,12 +25,12 @@ export const PIECE_COLORS: readonly PieceColors[] = [
 ];
 
 export interface Look { readonly board: string; readonly set: PieceSet; readonly colors: string }
-export const DEFAULT_LOOK: Look = { board: "league", set: "staunton", colors: "ivory" };
+export const DEFAULT_LOOK: Look = { board: "league", set: "carved", colors: "ivory" };
 /** Boards, shapes and colours that go well together. */
 export const PRESETS: readonly { readonly name: string; readonly look: Look }[] = [
   { name: "League Night", look: DEFAULT_LOOK },
-  { name: "The Study", look: { board: "walnut", set: "staunton", colors: "wood" } },
-  { name: "Grandmaster Hall", look: { board: "tournament", set: "staunton", colors: "ivory" } },
+  { name: "The Study", look: { board: "walnut", set: "carved", colors: "wood" } },
+  { name: "Grandmaster Hall", look: { board: "tournament", set: "carved", colors: "ivory" } },
   { name: "High Roller", look: { board: "marble", set: "token", colors: "royal" } },
   { name: "Arcade", look: { board: "neon", set: "pixel", colors: "arcade" } },
   { name: "Miami", look: { board: "sunset", set: "modern", colors: "crimson" } },

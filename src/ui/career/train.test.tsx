@@ -181,9 +181,12 @@ describe("the screens", () => {
     const { c, id, attach } = afterEvent();
     expect(text(c, <ReviewScreen gameId={id} />)).toContain("Looking through your game");
     attach();
+    const scored = t.playLine(GAME), scan = [...scored.map((m, i) => ({ cp: i === 7 ? 500 : 0, second: -5, line: [i === 6 ? "Nxd4" : m.san] })), { cp: -10_000, line: [] }];
+    c.attachScan(id, scan);
     const page = text(c, <ReviewScreen gameId={id} />);
-    expect(page).toMatch(/Turning points 1.*Traps 1.*Walked past 1.*Found it yourself 1.*Your clock.*Bag and training 2/);
-    expect(page).toContain("Nxe5 loses 3 points of material");
+    expect(page).toMatch(/Overview.*Key moments 2.*Your clock.*Takeaways/);
+    expect(page).toContain("Only the 2 key moments");
+    expect(page).toMatch(/Accuracy.*Blunder.*Costs 20 points or more/);
     const placement = c.data.games.find((g) => g.event === "placement")!;
     expect(text(c, <ReviewScreen gameId={placement.id} />)).toContain("There is no review of this game");
     expect(text(c, <ReviewScreen gameId={9999} />)).toContain("no longer kept");

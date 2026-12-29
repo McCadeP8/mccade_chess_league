@@ -8,13 +8,15 @@ import type { Result, Session } from "../../game/session";
 import { clockText, controlLabel, timeControl } from "../../game/timeControls";
 import { afterGame, type Played } from "../../insight/afterGame";
 import type { PositionAnalysis } from "../../insight/analyse";
+import { scanGame, type Scan } from "../../insight/scan";
 import { startMs, type Thinker } from "../../insight/thinker";
 import type { Player } from "../../players/pool";
-import { captain, roundView } from "../../tournament/event";
+import { captain } from "../../tournament/event";
 import { USER, type UserTurn } from "../../tournament/types";
 import { engine } from "../engine";
 import { scoutUser, type GameRecord } from "../store";
 import { Table, type Sitter, type TableSave } from "../Table";
+import { OtherBoards } from "./OtherBoards";
 import { useCareer, type CareerUI } from "./context";
 
 type GameTurn = Extract<UserTurn, { kind: "game" }>;
@@ -25,14 +27,32 @@ export const turnKey = (c: Career) => `${c.data.phase}|${c.data.active?.entry.ke
 /** Analyses from the game just played, so the review need not start again. */
 const kept = new Map<number, ReadonlyMap<number, PositionAnalysis>>();
 const underway = new Set<string>();
+/** Scans still being made, for the review screen to show as they grow. */
+const parts = new Map<string, Scan>(), watching = new Set<() => void>();
+export const partOf = (seed: number, gameId: number) => parts.get(`${seed}:${gameId}`);
+export const onParts = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
+/** One game at a time, so that looking through several does not make them all wait. */
+let queue: Promise<unknown> = Promise.resolve();
+const inTurn = (work: () => Promise<unknown>) => { queue = queue.then(work).catch(console.error); return queue; };
+/** Works out how every position of a game stood, for any game that does not have it yet. */
+export function startScan(ui: Pick<CareerUI, "career" | "act">, gameId: number): void {
+  const { career } = ui, g = career.data.games.find((x) => x.id === gameId), key = `${career.data.seed}:${gameId}`;
+  if (!g || g.scan || underway.has(`scan ${key}`)) return;
+  underway.add(`scan ${key}`);
+  const tell = (s: Scan | null) => { if (s) parts.set(key, s); else parts.delete(key); watching.forEach((f) => f()); };
+  void inTurn(async () => { const scan = await scanGame(engine(), g.moves, { onPart: tell }); if (scan) ui.act((c) => c.attachScan(gameId, scan)); }).finally(() => { underway.delete(`scan ${key}`); tell(null); });
+}
 /** Works out the review of a finished game in the background. Safe to call again: it carries on after a restart, and counts once. */
 export function startReview(ui: Pick<CareerUI, "career" | "act">, gameId: number): void {
   const { career } = ui, g = career.data.games.find((x) => x.id === gameId), key = `${career.data.seed}:${gameId}`;
-  if (!g?.insight || underway.has(key)) return;
+  const how = g?.insight;
+  if (!g || !how || underway.has(key)) return;
   underway.add(key);
-  afterGame(engine(), { moves: g.moves, color: g.color, times: g.times ?? [], classical: g.speed === "classical", insight: g.insight, from: g.label, today: career.today }, { known: kept.get(gameId), bag: () => career.data.bag, onPart: (r) => ui.act((c) => c.previewReview(gameId, r)) })
-    .then((r) => { if (r) ui.act((c) => c.attachReview(gameId, r.review, { ...r, bag: r.bag })); })
-    .catch(console.error).finally(() => { underway.delete(key); kept.delete(gameId); });
+  // The scan is quick and shows the most, so it goes first.
+  startScan(ui, gameId);
+  void inTurn(() => afterGame(engine(), { moves: g.moves, color: g.color, times: g.times ?? [], classical: g.speed === "classical", insight: how, from: g.label, today: career.today }, { known: kept.get(gameId), bag: () => career.data.bag, onPart: (r) => ui.act((c) => c.previewReview(gameId, r)) })
+    .then((r) => { if (r) ui.act((c) => c.attachReview(gameId, r.review, { ...r, bag: r.bag })); }))
+    .finally(() => { underway.delete(key); kept.delete(gameId); });
 }
 
 export function CareerGame({ store, slot, onDone }: { store: CareerStore<CareerSave, unknown>; slot: Slot; onDone: (r: { game: StoredGame; summary: EventSummary | null }) => void }) {
@@ -80,15 +100,13 @@ function Playing({ turn, gameKey, saved, store, slot, onDone }: { turn: GameTurn
     setEnded({ result, ...done });
   };
   const aside = (session: Session) => {
-    const others = state ? roundView(state, Math.min(1, session.history.length / 90)).filter((g) => g.white !== USER && g.black !== USER) : [];
     const team = state?.spec.format === "teamSwiss" ? captain(state, Math.min(1, session.history.length / 90)) : null;
     return <>
       {turn.match && <div className="note">Match score {turn.match.mine}–{turn.match.theirs}. Match clock: {clockText(Math.max(0, turn.match.remainingMs - session.usedMs()))}. A new game starts if any time is left.</div>}
       {turn.armageddon && <div className="note">Armageddon: a draw wins for Black, so you need {turn.color === "w" ? "a win" : "a win or a draw"}.</div>}
       {team && <div className="note">Your teammates have finished with {team.score}. {team.need ? `Your captain says: you need a ${team.need}.` : "The match does not depend on your game."}</div>}
       {!team && !turn.armageddon && state?.spec.format !== "teamSwiss" && (turn.mustWin || turn.mustDraw) && <div className="note">{turn.mustWin ? "Only a win keeps you in it." : "A draw is enough."}</div>}
-      {others.length > 0 && <details className="note"><summary>Other games: {others.filter((g) => g.score !== null).length} of {others.length} finished</summary>
-        <div className="boards">{others.slice(0, 24).map((g) => <div key={`${g.white}-${g.black}-${g.board}`}><span>{career.person(g.white)?.name}</span><b>{g.score === null ? "·" : g.score === 1 ? "1–0" : g.score === 0 ? "0–1" : "½–½"}</b><span>{career.person(g.black)?.name}</span></div>)}</div></details>}
+      {state && <OtherBoards state={state} speed={turn.speed} fraction={Math.min(1, session.history.length / 90)} yourMove={session.userToMove && !session.result} />}
     </>;
   };
   const won = ended && (ended.result.armageddon ? ended.result.armageddon === "win" : ended.result.score === 1);

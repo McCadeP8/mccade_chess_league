@@ -45,6 +45,8 @@ export interface PositionAnalysis {
   readonly mate: { readonly depth: number; readonly moves: number; readonly side: "you" | "them" } | null;
   readonly onlyMove: { readonly depth: number } | null;
   readonly tactic: { readonly depth: number; readonly square: string; readonly points: number } | null;
+  /** You are in the middle of a combination you started last move, so its next move is already worked out. */
+  readonly followUp?: boolean;
 }
 
 export const OBVIOUS_POINTS = 2, BAD = 150;

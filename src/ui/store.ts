@@ -44,8 +44,12 @@ export const saveCurrent = (g: SavedGame | null) => write("current:2", g);
 /** The opening bag of single games. Careers keep their own. */
 export const loadBag = () => read<Bag>("bag", EMPTY_BAG);
 export const saveBag = (b: Bag) => write("bag", b);
-export const loadLook = () => ({ ...DEFAULT_LOOK, ...read<Partial<Look>>("look", {}) });
-export const saveLook = (l: Look) => write("look", l);
+/** Looks saved before the Grandmaster pieces existed move over to them once, unless another shape had been picked. */
+export const loadLook = (): Look => {
+  const now = read<Partial<Look> | null>("look:2", null), old = now ?? read<Partial<Look>>("look", {});
+  return { ...DEFAULT_LOOK, ...old, ...(!now && old.set === "staunton" ? { set: DEFAULT_LOOK.set } : {}) };
+};
+export const saveLook = (l: Look) => write("look:2", l);
 export const loadOptions = (): Options => ({ sound: true, fastThink: true, dots: true, touchMove: true, pressClock: true, ...read<Partial<Options>>("options", {}) });
 export const saveOptions = (o: Options) => write("options", o);
 /** Opponents' ratings move too: the changes from your games, by player and speed. */

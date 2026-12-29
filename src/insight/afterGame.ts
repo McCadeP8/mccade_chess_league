@@ -13,7 +13,7 @@ import { bookMoves, openingName } from "../chess/openings";
 import type { MoveTime } from "../game/session";
 import { analysePosition, mateIn, worth, type PositionAnalysis } from "./analyse";
 import { playedInOpening, type Bag } from "./bag";
-import { effectiveMs, insightAt, lastUsefulAt, schedule } from "./insight";
+import { effectiveMs, followsUp, insightAt, lastUsefulAt, schedule } from "./insight";
 import { VALUE } from "./see";
 import { soloLoss } from "./solo";
 import { planAt } from "./thinker";
@@ -55,7 +55,7 @@ export async function afterGame(engine: Engine, g: FinishedGame, o: { known?: Re
   for (const m of missing) {
     const a = await analysePosition(engine, m.fen, m.before, { ms, signal: o.signal });
     if (o.signal?.aborted) return null;
-    if (a) found.set(m.ply, a);
+    if (a) found.set(m.ply, followsUp(found.get(m.ply - 2), g.moves[m.ply - 2] ?? "", g.moves[m.ply - 1] ?? "", a) ? { ...a, followUp: true } : a);
   }
   return build();
 

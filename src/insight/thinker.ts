@@ -10,7 +10,7 @@ import { hash } from "../chess/bookData";
 import type { Session } from "../game/session";
 import { budgetMinutes } from "../game/timeControls";
 import { analysePosition, type PositionAnalysis } from "./analyse";
-import { effectiveMs, insightAt, jumpSizes, paceOf, schedule, type Insight, type Schedule } from "./insight";
+import { effectiveMs, followsUp, insightAt, jumpSizes, paceOf, schedule, type Insight, type Schedule } from "./insight";
 
 export interface ThinkSetup { readonly skills: Skills; readonly seed: number; /** 0 to 100. */ readonly energy?: number }
 export const everySkill = (level: number) => Object.fromEntries(SKILLS.map((s) => [s, level])) as unknown as Skills;
@@ -21,6 +21,11 @@ export function planAt(fen: string, { skills, seed }: ThinkSetup, budget: number
 }
 export interface Seen extends Insight { readonly plan: PlanCard | null; readonly schedule: Schedule }
 
+/** Two moves from a position, in SAN. */
+function lastTwo(fen: string, ucis: readonly string[]): [string, string] {
+  const chess = new Chess(fen), [a, b] = ucis.map((u) => chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
+  return [a ?? "", b ?? ""];
+}
 const JUMP_MS = 1500;
 export class Thinker {
   /** By how many half-moves had been played. */
@@ -46,7 +51,10 @@ export class Thinker {
     const job = { fen, abort: new AbortController() };
     this.job = job;
     analysePosition(this.engine, fen, moves, { ms: this.ms, signal: job.abort.signal }).then((a) => {
-      if (a && !job.abort.signal.aborted) { this.analyses.set(moves.length, a); this.onReady(); }
+      if (!a || job.abort.signal.aborted) return;
+      // The last two moves may not be on the board yet when looking ahead, so they are read from the list.
+      const before = this.analyses.get(moves.length - 2), follow = before && followsUp(before, ...lastTwo(before.fen, moves.slice(-2)), a);
+      this.analyses.set(moves.length, follow ? { ...a, followUp: true } : a); this.onReady();
     }, (e) => console.error(e)).finally(() => { if (this.job === job) this.job = null; });
   }
   /** The bot has made up its mind: use the time it pretends to think. */

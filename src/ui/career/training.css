@@ -19,9 +19,6 @@
 .train-line { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
 .train-san { background: none; border: 0; border-radius: 5px; padding: 5px 6px; color: var(--text); font-weight: 600; cursor: pointer; } .train-san:hover { background: rgba(111,166,238,.2); } .train-san.on { background: #ffe08a; color: #1b1200; }
 .train-link { background: none; border: 0; padding: 2px 0; color: #ffe08a; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
-.train-eval { display: grid; gap: 4px; font-size: 13px; color: #cfe0fb; } .train-eval > div { height: 8px; border-radius: 4px; overflow: hidden; background: #46506a; } .train-eval i { display: block; height: 100%; background: #ffe08a; transition: width .25s; }
-.train-moves { flex: none; max-height: 190px; min-height: 0; position: relative; } .train-moves b { margin-left: 3px; } .train-moves .on b { color: inherit; }
-.train-flip { justify-self: start; }
 .train-part { display: grid; gap: 10px; font-size: 14px; }
 .train-item { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.25); border: 1px solid var(--panel-edge); }
 .train-clock { display: grid; gap: 2px; max-height: 300px; overflow-y: auto; }
@@ -37,4 +34,3 @@
 .train-fans { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; } .train-fans li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; } .train-fans li > b { color: #ffe08a; }
 @media (max-width: 980px) { .train-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; } .train-board { width: 100%; max-width: 620px; } }
 @media (max-width: 480px) { .train { padding: 16px 10px; } .train .menu-heading { font-size: 12px; letter-spacing: .14em; text-align: center; } .train .menu-back { padding: 8px 4px; } .train .menu-back.ghost { display: none; } .train-clock button { grid-template-columns: 66px minmax(20px, 1fr) 66px 58px; gap: 5px; } .train .promote button { width: 62px; height: 62px; } }
-@media (prefers-reduced-motion: reduce) { .train-eval i { transition: none; } }

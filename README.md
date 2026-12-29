@@ -493,6 +493,7 @@ reach = 4 + 14 × skill / 99
   - 3 if it looks like it hangs something
   - 3 if only one move holds at your next turn, and 2 more at the turn after. A forced move or a plain recapture does not count.
 - Calm moves use the higher of Calculation and Positional. From sharpness 3 up it is Calculation, and a line deeper than your reach never turns green.
+- **Combinations are quicker.** Once the tactic or mate signal is showing, the best move is fully green at 1.3 times the signal's time, however sharp the line is. When you play it, the next move of the combination is green within a second at any skill: you worked it out before you started.
 - Moves played after a green tint has appeared do not count towards solo strength.
 - Crossed-out moves fade and sink to the bottom. The rest stay in alphabetical order, so the order gives nothing away.
 
@@ -563,12 +564,23 @@ The 99 row is good to about 40 points, the others to about 100. If 1600 scores t
 
 | Part | What it shows |
 | --- | --- |
-| Turning points | Up to three moves that changed the result the most, with what was better and why |
-| Traps | Any tempting blunder you played or that was still on your list, played out move by move |
-| Walked past | Signals that appeared and you did not act on, and ones that would have appeared with more thought |
-| Found it yourself | Moves you got right before the game showed them. Always include one if there is one |
+| Beside the board | An evaluation bar, a graph of the whole game, what was played against the best move, and a grade for every move of both sides |
+| Overview | Accuracy and the number of moves of each grade, for both players |
+| Key moments | The moves worth going back to, each once, with everything there is to say about it and the better move to find for yourself |
 | Your clock | Time spent on each move, marking where thinking paid off and where it was wasted |
-| Bag and training | Openings and corrections added to your bag, and puzzles saved |
+| Takeaways | Openings and corrections added to your bag, and puzzles saved |
+
+**Grades** (`src/insight/grade.ts`) go by how much of your expected result, 0 to 100, a move gives away: excellent under 2, good under 5, inaccuracy under 10, mistake under 20, then blunder. Brilliant is the best move when it gives up material; great is the only good move; a miss hands back what the other side had just given you. The scan behind them (`scan.ts`) takes about 130 ms a position and runs behind everything else the engine is asked.
+
+**Key moments** (`src/career/moments.ts`) are of five kinds:
+
+| Kind | Meaning |
+| --- | --- |
+| Turning point | One of the moves, three at most, that cost you the most |
+| Fell for a trap | Your move looked good at first glance, and loses to a reply that is hard to see |
+| Missed signal | There was a tactic, a mate, a threat or an only move, and playing something else cost you |
+| Good find | You played the right move before any signal pointed to it |
+| Trap avoided | A tempting move that loses was still on your list, and you left it alone |
 
 You can step through the game with everything visible that was hidden during play, and try other moves against the engine. Reasons come only from the engine's line, as in Step 1. Run the analysis in the background and show parts as they are ready.
 
@@ -595,6 +607,8 @@ You can step through the game with everything visible that was hidden during pla
 | Tiebreaks | An ordered list |
 | Playoff | None, or a ladder of faster games |
 | Titles | Whether norms are possible |
+
+**Other boards can be watched** during your game (`src/tournament/watch.ts`). Their results are decided when the round is paired, so the moves are made to lead there: real openings, then sensible moves while the losing side drifts. They move on as your game does, have an engine of their own, and never show a result early.
 
 **Every round works the same way:** make the pairings, simulate the other games, show them finishing while you play yours, record the results, update the standings. Your game always goes through `Session`. Save after every move and every round.
 

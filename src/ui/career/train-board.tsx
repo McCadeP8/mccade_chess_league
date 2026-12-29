@@ -2,21 +2,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Chess, type Move, type PieceSymbol, type Square } from "chess.js";
 import type { Engine } from "../../bots/engine";
-import { winPercent } from "../../career/review";
 import { Board, trackPieces } from "../Board";
 import { engine } from "../engine";
 import { Piece } from "../pieces";
 import type { Look } from "../themes";
-import { describe, evalText, moveText, readMove, START } from "./train-lib";
+import { describe, moveText, readMove, START } from "./train-lib";
 import "./training.css";
 
-export interface Arrow { readonly from: string; readonly to: string; readonly main: boolean }
+export interface Arrow { readonly from: string; readonly to: string; readonly main: boolean; readonly tone?: "best" | "bad" }
 /** The position after `moves`, with a way to play the next one by hand or by typing it. */
-export function PlayBoard({ look, dots = true, start = START, moves, flipped = false, onMove, arrows, glow, pulse, children }: {
+export function PlayBoard({ look, dots = true, start = START, moves, flipped = false, onMove, arrows, glow, pulse, badge, bar, children }: {
   look: Look; dots?: boolean; start?: string; moves: readonly Move[]; flipped?: boolean;
   /** Left out while no move can be played. */
   onMove?: (m: Move) => void;
-  arrows?: readonly Arrow[]; glow?: readonly string[]; pulse?: readonly string[]; children?: ReactNode;
+  arrows?: readonly Arrow[]; glow?: readonly string[]; pulse?: readonly string[]; badge?: { readonly square: string; readonly text: string; readonly className: string } | null;
+  /** Stands beside the board, as tall as it is. */ bar?: ReactNode; children?: ReactNode;
 }) {
   const fen = moves.at(-1)?.after ?? start;
   const chess = useMemo(() => new Chess(fen), [fen]);
@@ -37,15 +37,15 @@ export function PlayBoard({ look, dots = true, start = START, moves, flipped = f
   const type = () => { const m = readMove(fen, text); setBad(!m); if (m) { setText(""); onMove?.(m); } };
   return (
     <div className="train-board">
-      <div className="board-wrap">
+      <div className={bar ? "train-beside" : undefined}>{bar}<div className="board-wrap">
         <Board key={start} look={look} pieces={pieces} flipped={flipped} dots={dots} lastMove={last} check={chess.inCheck() ? pieces.find((p) => p.type === "k" && p.color === turn)?.square : null}
-          movable={onMove && !asking ? turn : null} targets={(from) => legal(from).map((m) => m.to)} onMove={play} arrows={arrows} glow={glow} pulse={pulse} />
+          movable={onMove && !asking ? turn : null} targets={(from) => legal(from).map((m) => m.to)} onMove={play} arrows={arrows} glow={glow} pulse={pulse} badge={badge} />
         {asking && (
           <div className="promote" role="dialog" aria-label="Promote to" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setPromoting(null); } }}>
             {(["q", "r", "b", "n"] as const).map((t, i) => <button key={t} autoFocus={!i} aria-label={{ q: "Queen", r: "Rook", b: "Bishop", n: "Knight" }[t]} onClick={() => play(asking.from, asking.to, t)}><Piece type={t} color={turn} set={look.set} /></button>)}
           </div>
         )}
-      </div>
+      </div></div>
       <p className="train-hidden" aria-live="polite">{last ? `Last move ${last.san}. ` : ""}{words}</p>
       {onMove && (
         <form className="train-type" onSubmit={(e) => { e.preventDefault(); type(); }}>
@@ -66,16 +66,6 @@ export function Line({ ply, sans, at, onAt }: { ply: number; sans: readonly stri
       <button className="pill" aria-label="Back a move" disabled={at <= 0} onClick={() => onAt(at - 1)}>◀</button>
       {sans.map((s, i) => <button key={i} className={`train-san${at === i + 1 ? " on" : ""}`} aria-current={at === i + 1 || undefined} onClick={() => onAt(i + 1)}>{i && (ply + i) % 2 ? s : moveText(ply + i, s)}</button>)}
       <button className="pill" aria-label="Forward a move" disabled={at >= sans.length} onClick={() => onAt(at + 1)}>▶</button>
-    </div>
-  );
-}
-
-/** cp from your side, or undefined while it is not known. */
-export function EvalBar({ cp, note }: { cp?: number; note?: string }) {
-  return (
-    <div className="train-eval">
-      <div aria-hidden="true"><i style={{ width: `${cp === undefined ? 50 : winPercent(cp)}%` }} /></div>
-      <span>{cp === undefined ? note ?? "Working it out…" : evalText(cp)}</span>
     </div>
   );
 }
