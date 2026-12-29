@@ -153,8 +153,9 @@ In faster games the buttons are smaller and everything appears sooner to match, 
 
 Openings are things you collect and keep:
 
-- **Play an opening and it goes in your bag.** The next time you reach it, arrows show your moves right away.
-- **Your rating sets how much you know.** A higher rating means deeper lines and more sidelines, on the same scale the bots use: about 5 moves deep at 800, 8 at 1600, 11 at 2000 and all 20 at 2500.
+- **Every book move you play goes in your bag, for good.** The next time you reach the position, arrows show all of them right away, whatever your rating.
+- **There is always one book move more.** An orange arrow means "this is a new book move", one you have never played: another choice in positions you know, and the next step where your line ends. Play it and it is yours. Beyond that you are on your own, so your book grows a move at a time.
+- **Study carries lines further.** Each career game and study day adds a few moves past the ones you played, more with a higher Openings skill, up to your rating's depth: about 5 moves at 800, 8 at 1600, 11 at 2000 and all 20 at 2500.
 - **You never make the same opening mistake twice.** Play a wrong move and the correct one is saved to your bag. Its arrow is waiting the next time you reach that position, whatever your rating.
 
 The main move has a bold arrow and sidelines have thinner ones. When the arrows stop, you are on your own.
@@ -515,8 +516,8 @@ Use the same skill and random factors, and multiply by 0.6 if the signal shows a
 **Opening bag, first version:**
 
 - When you play a book move, save that position and move. Next time, show it as an arrow at once.
-- Show arrows only as deep as `theory(rating)` and only for positions as common as `familiar(rating)` allows. Both are in `repertoire.ts`, so you know as much as a bot of your rating.
-- A wrong move is one that is not in the book and loses at least 50 centipawns, in the first 20 moves. Save the book's most played move at your level that is also sound, or the engine's best move if the book has none. These arrows ignore the rating limits.
+- Show every move in the bag, and one book move that is not in it (`arrowsAt`). `theory(rating)` and `familiar(rating)`, in `repertoire.ts`, only limit what is added without being played.
+- A wrong move is one that is not in the book and loses at least 50 centipawns, in the first 20 moves. Save the book's most played move at your level that is also sound, or the engine's best move if the book has none.
 - Another good book move is not a mistake. Add it to the bag as a second choice.
 - If a wrong move has just been saved, say so after the game, not during it.
 

@@ -8,7 +8,7 @@ import { createRng } from "../chess/rng";
 import { expectedScore, type Score } from "../game/elo";
 import type { Played } from "../insight/afterGame";
 import type { Scan } from "../insight/scan";
-import { EMPTY_BAG, learnLine, type Bag } from "../insight/bag";
+import { EMPTY_BAG, learnLine, playedLine, type Bag } from "../insight/bag";
 import { soloStrength } from "../insight/solo";
 import { SPEEDS, type Ratings, type Speed } from "../players/pool";
 import { CATALOGUE, sectionsFor, sectionSpec, type CatalogueEvent } from "../tournament/catalogue";
@@ -24,7 +24,7 @@ import { afterAttempt, mergePuzzles } from "./puzzles";
 import type { Review } from "./review";
 import { addEnergy, applyAwards, COACH_COST, eventAwards, MAX_ENERGY, newSkills, overall, roundEnergy, trainingDay, type Activity, type Award, type SkillState } from "./skills";
 import { SAVE_VERSION } from "./store";
-import { openingName } from "../chess/openings";
+import { bookSize, openingName } from "../chess/openings";
 import { clockNumbers, NO_TRAINING, type ClockNumbers, type QualityNumbers, type TrainingTally } from "./stats";
 import type { GameDate, LeaguePlayer, News, Norm, Puzzle, Skill } from "./types";
 
@@ -63,7 +63,7 @@ export interface CareerData {
   startElo: number; bestElo: number; reached2400: boolean;
   /** Best rating after an event. Placement cannot award a title, so it does not count here. */
   earnedElo: number;
-  skills: SkillState; bag: Bag; puzzles: Puzzle[]; solvedEndgames: string[]; playedFamous: string[];
+  skills: SkillState; bag: Bag; /** The bag has every book move from your games so far. Missing in careers from before it kept them all. */ bagComplete?: boolean; puzzles: Puzzle[]; solvedEndgames: string[]; playedFamous: string[];
   money: number; energy: number; norms: Norm[]; titles: (GameDate & { readonly title: AnyTitle })[];
   /** Training days left this week, and used, so puzzles know the date. */
   daysLeft: number; dayOfWeek: number;
@@ -99,7 +99,7 @@ export class Career {
     addUser(league, user);
     const c = new Career({
       version: SAVE_VERSION, seed, step: 0, phase: "placement", person, began: dateOf(world), world, placement: [], startElo: 1200, bestElo: 1200, reached2400: false, earnedElo: 0,
-      skills: newSkills(), bag: EMPTY_BAG, puzzles: [], solvedEndgames: [], playedFamous: [], money: 500, energy: MAX_ENERGY, norms: [], titles: [], daysLeft: 6, dayOfWeek: 0,
+      skills: newSkills(), bag: EMPTY_BAG, bagComplete: true, puzzles: [], solvedEndgames: [], playedFamous: [], money: 500, energy: MAX_ENERGY, norms: [], titles: [], daysLeft: 6, dayOfWeek: 0,
       active: null, held: null, played: [], games: [], results: [], news: [], hall: from?.hall ?? [], solo: { loss: 0, moves: 0 }, soloHistory: [], canReview: false, scouted: [], summary: null,
     });
     c.nextPlacement();
@@ -108,6 +108,13 @@ export class Career {
   static unpack(save: CareerSave): Career { return new Career({ ...structuredClone({ ...save, world: null }), world: unpackWorld(save.world) } as unknown as CareerData); }
   pack(): CareerSave { return { ...this.data, world: packWorld(this.data.world) }; }
 
+  /** Careers from before the bag kept every book move you play get them from their old games, once. */
+  completeBag(): void {
+    const d = this.data;
+    if (d.bagComplete || !bookSize().positions) return;
+    for (const g of [...d.games].reverse()) d.bag = playedLine(d.bag, g.moves, g.color);
+    d.bagComplete = true;
+  }
   private rng() { return createRng(hash(this.data.seed, this.data.step++)); }
   get world() { return this.data.world; }
   get me(): LeaguePlayer { return this.world.league.byId.get(USER)!; }
@@ -162,9 +169,9 @@ export class Career {
       opponentElo: (a?.start[them.id] ?? them.ratings)[turn.speed], elo: (placement ? this.me.ratings : a!.start[USER] ?? this.me.ratings)[turn.speed], opening: openingName(r.moves), ...(clock && { clock }), speed: turn.speed, tc: turn.tc, color: turn.color, score: r.score, how: r.how, moves: r.moves, awards: placement ? [] : r.awards ?? [], ...(r.times && { times: r.times }), ...(r.timeUsed !== undefined && { timeUsed: r.timeUsed }), ...(r.budgetMs && { budgetMs: r.budgetMs }), ...(r.insight && { insight: r.insight }),
     };
     d.games = [game, ...d.games].map((g, i) => { if (i < KEEP_REVIEWS || (!g.review && !g.times && !g.scan)) return g; const { review: _r, times: _t, insight: _i, scan: _s, ...rest } = g; return rest as StoredGame; });
+    d.bag = playedLine(r.bag ?? d.bag, r.moves, turn.color);
     if (placement) { this.placed(r.score); return { game, summary: null }; }
     d.skills = applyAwards(d.skills, r.awards ?? []);
-    if (r.bag) d.bag = r.bag;
     d.bag = learnLine(d.bag, r.moves, turn.color, { elo: this.me.ratings[turn.speed], speed: turn.speed, openings: d.skills.levels.Openings }).bag;
     if (turn.speed === "classical") d.energy = addEnergy(d.energy, -roundEnergy(d.skills.levels.Stamina));
     a!.state = submit(a!.state, { kind: "game", score: r.score, ...(r.usedMs !== undefined && { usedMs: r.usedMs }) });

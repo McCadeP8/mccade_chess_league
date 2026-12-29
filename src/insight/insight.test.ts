@@ -254,6 +254,9 @@ describe("combinations", () => {
     expect(followsUp(now, first.san, "any", now)).toBe(true);
     expect(followsUp(now, bad.san, "any", now)).toBe(false);
     expect(followsUp(P.quiet, best(P.quiet!).san, "any", now)).toBe(false);
+    const forcing = { ...P.quiet!, moves: P.quiet!.moves.map((m) => (m.uci === P.quiet!.best ? { ...m, san: "Qxe4+" } : m)) };
+    expect(followsUp(forcing, "Qxe4+", "any", P.mate!)).toBe(true);
+    expect(followsUp(P.quiet, best(P.quiet!).san, "any", P.mate!)).toBe(false);
     expect(followsUp(undefined, first.san, "any", now)).toBe(false);
     const mate = (moves: number) => ({ ...P.mate!, mate: { side: "you" as const, moves, depth: 3 } });
     expect(followsUp(mate(2), "x", "y", mate(1))).toBe(true);

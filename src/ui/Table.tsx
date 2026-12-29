@@ -225,7 +225,7 @@ export function Table({ player, them, me, tc, color, saved, extra, rng, prep, th
   const top: Color = flipped ? "w" : "b", bottom: Color = flipped ? "b" : "w";
   const done = session.result;
   const now = seen.current, sees = (kind: string) => live && !pending ? now?.signals.find((x) => x.kind === kind) : undefined, mate = sees("mate");
-  const arrows = useMemo(() => (think && bag && live && !done && session.userToMove && !pending ? arrowsAt(bag, session.chess, me.elo, tc.speed) : []), [think, bag, live, done, count, pending, me.elo, tc.speed, session]);
+  const arrows = useMemo(() => (think && bag && live && !done && session.userToMove && !pending ? arrowsAt(bag, session.chess, me.elo) : []), [think, bag, live, done, count, pending, me.elo, session]);
   const pointing = pointed && live && !pending && session.userToMove ? { from: pointed.slice(0, 2), to: pointed.slice(2, 4) } : null;
   return (
     <div className="app" style={lookStyle(look)}>

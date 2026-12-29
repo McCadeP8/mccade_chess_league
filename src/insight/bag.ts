@@ -5,8 +5,8 @@
  *
  * Single games: call playedInOpening(..., { learn: true }) for each of the
  * user's moves. Careers: call it with learn false during the game (it still
- * keeps corrections and second choices), then learnLine() once after the game
- * or on a study day.
+ * keeps corrections), then playedLine() and learnLine() once after the game, or
+ * learnLine() on a study day.
  */
 import { Chess } from "chess.js";
 import { familiar, theory } from "../bots/repertoire";
@@ -22,7 +22,7 @@ export interface BagMove {
 }
 /** Position key -> your moves there, the main one first. */
 export interface Bag { readonly moves: Readonly<Record<string, readonly BagMove[]>> }
-export interface Arrow { readonly from: string; readonly to: string; readonly main: boolean }
+export interface Arrow { readonly from: string; readonly to: string; readonly main: boolean; /** "new": a book move you have never played. */ readonly tone?: "new" }
 
 export const EMPTY_BAG: Bag = { moves: {} };
 /** Opening mistakes: not in the book, at least this much worse, in the first 20 moves. */
@@ -49,10 +49,35 @@ function save(bag: Bag, chess: Chess, san: string, as: "main" | "second" | "fix"
   return { moves: { ...bag.moves, [key]: as === "second" ? [...rest, move] : [move, ...rest] } };
 }
 
-/** The arrows to show in a position, the main move first. None on the other side's turn: only your own moves are kept. */
-export function arrowsAt(bag: Bag, chess: Chess, elo: number, speed: Speed): Arrow[] {
-  const mine = bag.moves[positionKey(chess.fen())] ?? [], free = mine.length > 0 && known(chess, elo, speed);
-  return mine.filter((m) => free || m.fix).map(({ from, to }, i) => ({ from, to, main: i === 0 }));
+/** The book move to try next here: the commonest at your level that is not in the bag, lines the book follows further first. */
+function untried(bag: Bag, chess: Chess, elo: number): Arrow | null {
+  const fen = chess.fen(), mine = bag.moves[positionKey(fen)] ?? [], deep = new Set(bookMoves(fen).filter((m) => m.deep).map((m) => m.san));
+  const left = popular(fen, elo).filter((san) => !mine.some((m) => m.san === san)), san = left.find((x) => deep.has(x)) ?? left[0];
+  const m = san === undefined ? undefined : chess.moves({ verbose: true }).find((x) => x.san === san);
+  return m ? { from: m.from, to: m.to, main: false, tone: "new" } : null;
+}
+/**
+ * The arrows to show on your turn: every move in the bag, the main one first,
+ * and one book move more. A line grows a move at a time: past the end of what
+ * you know there is one new move, and nothing after that until you have played it.
+ * Needs the game's history to tell whether you were still in your bag a move ago.
+ */
+export function arrowsAt(bag: Bag, chess: Chess, elo: number): Arrow[] {
+  const mine = bag.moves[positionKey(chess.fen())] ?? [], arrows = mine.map(({ from, to }, i): Arrow => ({ from, to, main: i === 0 }));
+  if (plyOf(chess) >= OPENING_PLIES) return arrows;
+  const last = mine.length || plyOf(chess) < 2 ? undefined : chess.history({ verbose: true }).at(-2);
+  const near = mine.length > 0 || plyOf(chess) < 2 || (!!last && !!bag.moves[positionKey(last.before)]?.some((m) => m.san === last.san));
+  const next = near ? untried(bag, chess, elo) : null;
+  return next ? [...arrows, next] : arrows;
+}
+/** Puts every book move you played in a game into the bag. */
+export function playedLine(bag: Bag, sans: readonly string[], color: "w" | "b"): Bag {
+  const chess = new Chess();
+  for (const san of sans.slice(0, OPENING_PLIES)) {
+    if (chess.turn() === color) bag = playedInOpening(bag, chess, san, null, { elo: 0 }).bag;
+    try { chess.move(san); } catch { break; }
+  }
+  return bag;
 }
 
 export interface OpeningNote {
@@ -84,7 +109,7 @@ export function playedInOpening(bag: Bag, chess: Chess, san: string, analysis: P
 export const learningPace = (openings: number) => Math.round(2 + (6 * Math.max(0, Math.min(99, openings))) / 99);
 /**
  * Careers: a game or a study day carries an opening a little further into the
- * bag. Follows the line as far as it is book, then the commonest moves at your
+ * bag, beyond the moves you played yourself (see playedLine). Follows the line as far as it is book, then the commonest moves at your
  * level, and adds the first `halfMoves` you did not know yet, up to your rating's
  * limit. Both sides' moves count, but only yours are kept.
  */

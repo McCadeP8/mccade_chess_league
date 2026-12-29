@@ -124,6 +124,15 @@ describe("the bag", () => {
     expect(t.bagLines(t.addToBag(bag, reply, "Nf3"), "w")).toEqual(expect.arrayContaining([["e4", "c5", "Nf3"], ["d4"]]));
     expect(t.bagLines(bag, "b")).toEqual([]);
   });
+  it("fills an older career's bag from its games, once", () => {
+    const { c, id } = afterEvent(), third = t.playLine(GAME.slice(0, 4)).at(-1)!.after;
+    c.data.games = c.data.games.filter((g) => g.id === id); c.data.bag = EMPTY_BAG; delete c.data.bagComplete;
+    c.completeBag();
+    expect(t.bagAt(c.data.bag, t.START).map((m) => m.san)).toEqual(["e4"]);
+    expect(t.bagAt(c.data.bag, third).map((m) => m.san)).toEqual(["Bc4"]);
+    c.data.bag = EMPTY_BAG; c.completeBag();
+    expect(c.data.bag).toBe(EMPTY_BAG);
+  });
   it("teaches exactly what the training day saves", () => {
     const { c } = afterEvent(), sans = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6".split(" ");
     const one = t.lessonOf(c, sans, "b")!;

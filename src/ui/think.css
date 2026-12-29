@@ -12,6 +12,7 @@
 .jumps button { padding: 8px 2px; border-radius: 8px; border: 1px solid #ffe08a66; background: rgba(255,224,138,.12); color: #ffe08a; font-weight: 700; font-size: 12.5px; cursor: pointer; } .jumps button:disabled { opacity: .35; cursor: default; } .jumps button:hover:not(:disabled) { background: rgba(255,224,138,.28); }
 .plan-card { font-size: 12.5px; max-height: 130px; overflow-y: auto; padding: 8px 10px; border-radius: 8px; background: #efe3c4; color: #33240c; } .plan-card p { margin: 3px 0; } .plan-card ul { margin: 0; padding-left: 16px; }
 .arrows { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; } .arrows polygon { fill: rgba(60,150,90,.6); } .arrows polygon.main { fill: rgba(40,160,80,.85); }
+.arrows polygon.new { fill: rgba(255,140,26,.92); stroke: #5a2c00; stroke-width: .02; }
 .man.glow .piece { filter: drop-shadow(0 0 1.1cqw #ffe08a) drop-shadow(0 0 1.1cqw #ffc400); animation: glow 1.4s ease-in-out infinite alternate; } .man.pulse .piece { filter: drop-shadow(0 0 1cqw #ff3b3b) drop-shadow(0 0 .6cqw #ff3b3b); animation: pulse .8s ease-in-out infinite alternate; }
 @keyframes glow { to { filter: drop-shadow(0 0 2cqw #ffe08a) drop-shadow(0 0 2cqw #ffc400); } } @keyframes pulse { to { scale: 1.1; } }
 .throb { animation: throb 1.1s ease-in-out infinite alternate; } @keyframes throb { to { box-shadow: 0 0 0 3px rgba(150,110,255,.75), 0 0 22px rgba(150,110,255,.6); } }

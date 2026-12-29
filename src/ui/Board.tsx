@@ -39,7 +39,7 @@ interface Props {
   /** A piece with somewhere to go was picked up. */
   readonly onPick?: (square: Square) => void;
   /** Opening moves you know, the main one bold. */
-  readonly arrows?: readonly { readonly from: string; readonly to: string; readonly main: boolean; readonly tone?: "best" | "bad" }[];
+  readonly arrows?: readonly { readonly from: string; readonly to: string; readonly main: boolean; readonly tone?: "best" | "bad" | "new" }[];
   /** A small mark on the corner of a square, such as a move's grade. */
   readonly badge?: { readonly square: string; readonly text: string; readonly className: string } | null;
   /** Squares whose piece starts a tactic, and whose piece is about to be lost. */

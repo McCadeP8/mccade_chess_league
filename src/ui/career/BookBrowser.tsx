@@ -2,7 +2,6 @@
 import { useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Chess, type Move } from "chess.js";
 import { bookMoves, bookSize, nameAt, openingName, positionKey } from "../../chess/openings";
-import { arrowsAt } from "../../insight/bag";
 import { createPool } from "../../players/pool";
 import { USER } from "../../tournament/types";
 import { countryCode } from "../../players/names";
@@ -33,8 +32,6 @@ export function BookBrowser({ onBack }: { onBack: () => void }) {
   const bag = career?.data.bag, mine = bag ? bagAt(bag, fen) : [];
   const arrows: Arrow[] = mine.length ? mine.map((m, i) => ({ from: m.from, to: m.to, main: !i })) : rows.slice(0, 2).flatMap(({ move }, i) => playLine([move.san], fen).map((m) => ({ from: m.from, to: m.to, main: !i })));
   const change = (f: typeof addToBag, san: string) => ui?.act((c) => { c.data.bag = f(c.data.bag, fen, san); });
-  /** Kept in the bag, but too deep for the arrows to show in a game yet. */
-  const deep = !!bag && !!career && mine.length > 0 && !arrowsAt(bag, new Chess(fen), career.me.ratings.classical, "classical").length;
   const empty = !bookSize().positions;
   return (
     <div className="menu-panel setup menu-fade train">
@@ -65,8 +62,7 @@ export function BookBrowser({ onBack }: { onBack: () => void }) {
             {rows.length > ROWS && !all && <button className="pill" onClick={() => setAll(true)}>Show all {rows.length} moves</button>}
           </div> : !empty && <p className="note">The book ends here. Step back to go on from an earlier move.</p>}
           {career && <section className="train-stack"><h3>Your bag as {sideName(turn)}</h3>
-            {mine.length ? <>{mine.map((m, i) => <div className="train-bag" key={m.san}><b>{m.san}</b><small>{m.fix ? "Saved after a mistake" : i ? "Second choice" : "Main move"}</small>{i > 0 && <button className="pill" onClick={() => change(makeMain, m.san)}>Make main</button>}<button className="pill" aria-label={`Remove ${m.san}`} onClick={() => change(removeFromBag, m.san)}>Remove</button></div>)}
-              {deep && <p className="train-small">This is deeper than your rating reaches, so the arrow will not show in a game yet.</p>}</> : <p className="train-small">Nothing for this position. Press + next to a move to keep it.</p>}
+            {mine.length ? <>{mine.map((m, i) => <div className="train-bag" key={m.san}><b>{m.san}</b><small>{m.fix ? "Saved after a mistake" : i ? "Second choice" : "Main move"}</small>{i > 0 && <button className="pill" onClick={() => change(makeMain, m.san)}>Make main</button>}<button className="pill" aria-label={`Remove ${m.san}`} onClick={() => change(removeFromBag, m.san)}>Remove</button></div>)}</> : <p className="train-small">Nothing for this position. Press + next to a move to keep it.</p>}
           </section>}
           <Results fen={fen} />
           <Fans moves={moves} elo={career?.me.ratings.classical ?? own.profile?.ratings.classical ?? 1500} />

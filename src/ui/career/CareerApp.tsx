@@ -75,7 +75,7 @@ export function CareerApp({ look, options, onExit }: { look: Look; options: Opti
 
   if (!open || !ui) return (
     <div className="menu career"><div className="menu-stage" aria-hidden="true" />{starting === null
-      ? <Slots store={store} onNew={setStarting} onRemove={(slot) => live.delete(slot)} onBack={onExit} onOpen={async (slot) => { const s = await store.load(slot); if (!s) throw new Error("This slot is empty."); begin(live.get(slot) ?? Career.unpack(s.career), slot, s.game !== null); }} />
+      ? <Slots store={store} onNew={setStarting} onRemove={(slot) => live.delete(slot)} onBack={onExit} onOpen={async (slot) => { const s = await store.load(slot); if (!s) throw new Error("This slot is empty."); const career = live.get(slot) ?? Career.unpack(s.career); career.completeBag(); begin(career, slot, s.game !== null); }} />
       : <NewCareer onBack={() => setStarting(null)} onStart={(p: Person) => create(Career.create(p, newSeed()), starting)} />}</div>
   );
   const warning = unsaved && <p className="note bad c-unsaved" role="alert">Your career could not be saved: {unsaved} <button className="pill" onClick={save}>Try again</button></p>;

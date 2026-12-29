@@ -87,7 +87,10 @@ export function followsUp(before: PositionAnalysis | null | undefined, played: s
   if (!before) return false;
   if (before.mate?.side === "you" && now.mate?.side === "you" && now.mate.moves < before.mate.moves) return true;
   const move = before.moves.find((m) => m.san === played);
-  if (!move || move.loss >= 5 || (!before.tactic && !before.followUp && before.mate?.side !== "you")) return false;
+  if (!move || move.loss >= 5) return false;
+  // A quick search can miss that a combination has begun, but not that it ends in mate.
+  if (now.mate?.side === "you" && /[x+]/.test(played)) return true;
+  if ((!before.tactic && !before.followUp && before.mate?.side !== "you")) return false;
   if (now.tactic || now.mate?.side === "you") return true;
   // Collecting what was won, just as planned.
   const next = now.moves.find((m) => m.uci === now.best)!.san;
