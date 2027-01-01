@@ -17,7 +17,7 @@ import { DEFAULT_LOOK } from "../themes";
 import { BookBrowser } from "./BookBrowser";
 import { CareerContext, type CareerUI } from "./context";
 import { ReviewScreen } from "./ReviewScreen";
-import { DayDone, Endgames, Guess, Lesson, PlayOut, Puzzles, Scout, Study, Together, Training } from "./Training";
+import { DayDone, Drill, Endgames, Guess, Lesson, PlayOut, Puzzles, Scout, Study, Together, Training } from "./Training";
 import * as t from "./train-lib";
 
 beforeAll(loadBookFile);
@@ -184,7 +184,7 @@ describe("the screens", () => {
     page = text(c, <Training />);
     expect(page).toContain("1 due");
     expect(page).not.toContain("still being looked through");
-    expect(text(c, <DayDone day={{ activity: "puzzles", points: [{ skill: "Tactics", points: 3 }], levels: [{ skill: "Tactics", from: 20, to: 21 }], energy: 0, cost: 200, note: "Done." }} days={2} onMore={() => undefined} onDone={() => undefined} />)).toMatch(/\+3.*Tactics.*20 → 21.*\$200/);
+    expect(text(c, <DayDone day={{ activity: "puzzles", points: [{ skill: "Tactics", points: 3 }], levels: [{ skill: "Tactics", from: 20, to: 21 }], energy: -3, left: 60, cost: 200, note: "Done." }} days={2} onMore={() => undefined} onDone={() => undefined} />)).toMatch(/\+3.*Tactics.*20 → 21.*\$200/);
   });
   it("review a game as soon as its review is there, and show old ones without", () => {
     const { c, id, attach } = afterEvent();

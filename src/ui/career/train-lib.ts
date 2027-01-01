@@ -63,6 +63,7 @@ export function span(ms: number): string {
 const SIGNAL: Record<SignalKind, string> = { only: "Only move", mate: "Mate", tactic: "Tactic", danger: "Danger", plan: "Plan" };
 export function missedText(m: MissedItem): string {
   const what = m.kind === "mate" && m.detail ? m.detail : m.detail ? `${SIGNAL[m.kind]} (${m.detail})` : SIGNAL[m.kind];
+  if (m.was === "alone") return `${what}: ${m.best} was the move, not ${m.played}.`;
   return m.was === "shown" ? `${what}: you saw the signal but played ${m.played}. ${m.best} was the move.` : `${what}: ${span(m.moreMs ?? 0)} more thought would have shown it. ${m.best} was the move, not ${m.played}.`;
 }
 export const VERDICT: Record<ClockItem["verdict"], string> = { paid: "Paid off", wasted: "Wasted", hurried: "Too quick", "": "" };

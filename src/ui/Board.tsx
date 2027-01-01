@@ -49,7 +49,7 @@ interface Props {
 export function Board({ look, pieces, flipped = false, lastMove, check, premove, dots = true, movable = null, targets, onMove, onCancel, only = null, held: forced = false, onPick, arrows = [], badge, glow = [], pulse = [] }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<Square | null>(null);
-  const [drag, setDrag] = useState<{ from: Square; x: number; y: number; moved: boolean; again: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ from: Square; x: number; y: number; moved: boolean; again: boolean; touch: boolean } | null>(null);
   const at = (sq: string) => pieces.find((p) => p.square === sq);
   const active = only && forced ? (only as Square) : selected && (!only || selected === only) && at(selected)?.color === movable ? selected : null;
   const options = active && targets ? targets(active) : [];
@@ -68,7 +68,7 @@ export function Board({ look, pieces, flipped = false, lastMove, check, premove,
     if (active && options.includes(square)) { onMove?.(active, square); setSelected(null); return; }
     if (at(square)?.color === movable && (!only || square === only)) {
       e.currentTarget.setPointerCapture(e.pointerId);
-      setDrag({ from: square, x, y, moved: false, again: active === square });
+      setDrag({ from: square, x, y, moved: false, again: active === square, touch: e.pointerType === "touch" });
       setSelected(square);
       if (targets?.(square).length) onPick?.(square);
     } else { setSelected(null); onCancel?.(); }
@@ -83,6 +83,7 @@ export function Board({ look, pieces, flipped = false, lastMove, check, premove,
   };
   const place = (sq: string) => { const f = FILES.indexOf(sq[0]!), r = Number(sq[1]) - 1; return { x: flipped ? 7 - f : f, y: flipped ? r : 7 - r }; };
 
+  const under = drag?.moved ? `${FILES[flipped ? 7 - Math.floor(drag.x) : Math.floor(drag.x)]}${flipped ? Math.floor(drag.y) + 1 : 8 - Math.floor(drag.y)}` : null;
   const theme = boardOf(look.board);
   return (
     <div className={`chessboard tex-${theme.texture ?? "plain"}`} style={lookStyle(look)}>
@@ -95,6 +96,7 @@ export function Board({ look, pieces, flipped = false, lastMove, check, premove,
           if (premove && (premove.from === sq || premove.to === sq)) cls.push("pre");
           if (active === sq) cls.push("sel");
           if (check === sq) cls.push("check");
+          if (under === sq && options.includes(sq)) cls.push("under");
           if (dots && options.includes(sq)) cls.push(at(sq) ? "take" : "dot-to");
           return <div key={sq} className={cls.join(" ")} data-square={sq} style={{ "--grain": `${(i * 53) % 97}px` } as CSSProperties} />;
         })}
@@ -102,7 +104,7 @@ export function Board({ look, pieces, flipped = false, lastMove, check, premove,
           const held = drag?.moved && drag.from === p.square;
           const { x, y } = held ? { x: drag.x - 0.5, y: drag.y - 0.5 } : place(p.square);
           return (
-            <div key={p.key} className={`man${held ? " held" : ""}${movable === p.color ? " mine" : ""}${glow.includes(p.square) ? " glow" : ""}${pulse.includes(p.square) ? " pulse" : ""}`} style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}>
+            <div key={p.key} className={`man${held ? (drag.touch ? " held touch" : " held") : ""}${movable === p.color ? " mine" : ""}${glow.includes(p.square) ? " glow" : ""}${pulse.includes(p.square) ? " pulse" : ""}`} style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}>
               <Piece type={p.type} color={p.color} set={look.set} />
             </div>
           );

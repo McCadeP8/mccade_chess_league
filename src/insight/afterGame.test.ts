@@ -14,7 +14,7 @@ afterAll(() => engine.close());
 // The Blackburne Shilling Gambit. Black has 7...Nf3 mate and takes a pawn with check instead.
 const moves = "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+ Be2 Nxc2+ Qxc2 Qxc2".split(" ");
 const game = (spentMs: number): FinishedGame => ({
-  moves, color: "b", classical: true, from: "Club night, round 2", today: 12,
+  moves, color: "b", speed: "classical", from: "Club night, round 2", today: 12,
   times: moves.flatMap((_, ply) => (ply % 2 === 0 ? [] : [{ ply, spentMs: ply === 13 ? spentMs : 5000, clockMs: 3_000_000 }])),
   insight: { skills: everySkill(60), seed: 4, startMs: 3_600_000, budgetMinutes: 80, elo: 1500 },
 });

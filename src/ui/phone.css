@@ -1,0 +1,86 @@
+/* Phones and small tablets. The game uses .app.phone (chosen in phone.tsx); the rest answers to the same widths here. */
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+button, a, select, label, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.sq.under::before { box-shadow: inset 0 0 0 .8cqw rgba(255,255,255,.85); }
+/* Under a finger a piece is bigger and sits above it, where you can see it. */
+.man.held.touch .piece { scale: 1.9; translate: 0 -62%; }
+
+/* ---------- The game: everything in one screen, nothing to scroll ---------- */
+.phone.app { position: fixed; inset: 0; min-height: 0; height: 100dvh; overflow: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); --board: min(100vw - 8px, 100dvh - 318px); }
+.phone.solo { --board: min(100vw - 8px, 100dvh - 230px); }
+.phone .game { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 5px 8px; padding: 5px 4px; align-items: center; justify-content: stretch; }
+.phone .table-side, .phone .chess-clock { display: contents; }
+.phone .seat-row { grid-column: 1; gap: 8px; padding-left: 4px; } .phone .seat-row:first-child { grid-row: 1; } .phone .seat-row:last-child { grid-row: 3; }
+.phone .plate { padding: 3px 10px; gap: 8px; border-width: 1.5px; } .phone .plate-name { font-size: 13.5px; } .phone .plate-line { font-size: 11px; } .phone .taken-piece { width: 15px; height: 15px; } .phone .taken { font-size: 12px; max-height: 32px; overflow: hidden; } .phone .taken b { margin-left: 9px; }
+.phone .board-wrap { grid-row: 2; grid-column: 1 / -1; width: var(--board); max-width: 860px; justify-self: center; }
+.phone .plunger, .phone .clock-brand { display: none; } .phone .plunger.mine { display: block; grid-row: 3; grid-column: 2; width: 92px; height: 40px; font-size: 14px; }
+.phone .face { width: auto; gap: 0; grid-column: 3; padding-right: 4px; } .phone .plunger ~ .face { grid-row: 1; grid-column: 2 / -1; } .phone .clock-brand ~ .face { grid-row: 3; grid-column: 3; }
+.phone .chess-clock .clock { min-width: 82px; width: auto; padding: 6px 10px; font-size: 21px; border-radius: 9px; } .phone .period { font-size: 9px; }
+.phone .chessboard { padding: 0; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.5); } .phone .chessboard:has(.touch) { overflow: visible; }
+.phone .ranks, .phone .files { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; opacity: .75; font-size: 2.5cqw; pointer-events: none; } .phone .ranks { top: 0; bottom: 0; left: .6cqw; width: auto; } .phone .ranks span { place-items: start; padding-top: .5cqw; } .phone .files { left: 0; right: 0; bottom: .4cqw; height: auto; } .phone .files span { place-items: end; padding-right: .7cqw; }
+.phone-panel { grid-row: 4; grid-column: 1 / -1; align-self: stretch; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding: 0 2px; }
+.phone .note { padding: 6px 10px; flex: none; } .phone .offer { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.phone .think { flex: 1 1 0; min-height: 126px; order: 0; gap: 5px; padding: 6px 8px; } .phone .think-list { max-height: none; min-height: 40px; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 5px; overscroll-behavior: contain; }
+.phone .think-list button { min-height: 38px; font-size: 14.5px; } .think-list [data-armed] button { border-color: #ffe08a; box-shadow: 0 0 0 2px #ffe08a; }
+.phone .jumps button { min-height: 36px; padding: 4px 2px; } .phone .plan-card { max-height: 84px; flex: none; }
+/* Signals share the line with the heading instead of pushing the list down. */
+.phone .signals { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; } .phone .signal { white-space: nowrap; font-size: 12px; padding: 2px 9px; }
+.phone-quiet { flex: 1; display: grid; place-content: center; gap: 4px; text-align: center; padding: 8px; } .phone-quiet b { font: 700 16px Georgia, serif; color: #ffe08a; } .phone-quiet span { color: var(--muted); font-size: 14px; }
+.phone-over { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .phone-over .btn { min-height: 46px; }
+.phone-bar { grid-row: 5; grid-column: 1 / -1; display: grid; grid-template-columns: 46px minmax(0, 1fr) 44px 44px; gap: 5px; align-items: stretch; height: 44px; }
+.phone-bar > button { border: 1px solid var(--panel-edge); border-radius: 9px; background: rgba(0,0,0,.35); color: var(--text); font-size: 16px; } .phone-bar > button:disabled { opacity: .35; } .phone-bar .phone-menu { font-size: 20px; color: #ffe08a; }
+.phone-moves { display: flex; align-items: center; gap: 1px; overflow-x: auto; scrollbar-width: none; border-radius: 9px; background: rgba(0,0,0,.3); padding: 0 6px; overscroll-behavior: contain; } .phone-moves::-webkit-scrollbar, .phone .signals::-webkit-scrollbar { display: none; }
+.phone-moves button { flex: none; height: 100%; border: 0; border-radius: 6px; background: none; color: var(--text); padding: 0 7px; font-size: 14px; font-weight: 600; } .phone-moves button.on { background: #ffe08a; color: #1b1200; height: 30px; } .phone-moves small { color: var(--muted); margin-right: 3px; font-weight: 500; } .phone-moves .on small { color: #5a4300; } .phone-moves span { color: var(--muted); font-size: 13px; padding: 0 4px; white-space: nowrap; }
+.phone .result { width: max-content; max-width: calc(100vw - 24px); padding: 16px 18px; gap: 6px; } .phone .result-title { font-size: 32px; } .phone .result-buttons { flex-wrap: wrap; justify-content: center; } .phone .result .btn { min-height: 44px; min-width: 88px; } .phone .result-notes { font-size: 12.5px; }
+.phone .promote button { width: min(76px, 20vw); height: min(76px, 20vw); } .phone .mate-call { font-size: 17px; }
+/* On its side: the board fills the height, and the rest stands beside it. */
+@media (orientation: landscape) and (max-height: 620px) {
+  .phone.app, .phone.solo { --board: min(100dvh - 10px - env(safe-area-inset-bottom), 56vw); }
+  .phone .game { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 4px 8px; }
+  .phone .board-wrap { grid-row: 1 / -1; grid-column: 1; } .phone .seat-row { grid-column: 2; } .phone .seat-row:last-child { grid-row: 3; }
+  .phone .plunger ~ .face { grid-row: 1; grid-column: 3 / -1; } .phone .clock-brand ~ .face { grid-row: 3; grid-column: 4; } .phone .plunger.mine { grid-row: 3; grid-column: 3; width: 72px; }
+  .phone-panel { grid-row: 2; grid-column: 2 / -1; } .phone-bar { grid-row: 4; grid-column: 2 / -1; height: 40px; } .phone .think { min-height: 0; } .phone .think-list button { min-height: 34px; }
+}
+
+/* ---------- The sheet ---------- */
+.sheet-room { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(3,6,14,.66); animation: sheet-dim .2s ease-out; }
+.sheet { width: min(620px, 100%); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 12px; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #0d1530; border: 1px solid rgba(111,166,238,.35); border-bottom: 0; box-shadow: 0 -20px 60px rgba(0,0,0,.6); animation: sheet-up .25s cubic-bezier(.2,.8,.3,1); outline: none; }
+.sheet header { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .sheet h2 { margin: 0; font: italic 700 22px Georgia, serif; color: #ffe08a; } .sheet .btn { min-height: 46px; } .sheet p { margin: 0; }
+.sheet-line { display: grid; gap: 2px; font-size: 14px; } .sheet-line span { color: var(--muted); } .sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } } @keyframes sheet-dim { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-room { animation: none; } }
+
+/* ---------- Everything outside the game ---------- */
+/* Anything smaller makes an iPhone zoom in when you tap it. */
+@media (pointer: coarse), (max-width: 760px) { input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea { font-size: 16px !important; } }
+@media (pointer: coarse) { .pill, .chip-btn, .menu-toggle button, .menu-back, .c-link, .c-person, .train-san { min-height: 40px; } .pill { padding-inline: 14px; } .train-san { min-width: 36px; } .rv-steps .steps button { min-height: 44px; } .moves .move-row button { min-height: 38px; } }
+.career.inside { padding-top: max(14px, env(safe-area-inset-top)); }
+.c-tabs { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); background: #0a1022; border-top: 1px solid rgba(111,166,238,.3); box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
+.c-tabs button { display: grid; justify-items: center; gap: 1px; min-height: 50px; align-content: center; border: 0; border-radius: 11px; background: none; color: var(--muted); font-size: 12px; font-weight: 700; } .c-tabs span { font-size: 21px; line-height: 1.1; } .c-tabs .on { color: #ffe08a; background: rgba(255,224,138,.1); }
+.c-more { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; } .c-more button { display: flex; gap: 12px; align-items: center; min-height: 54px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--panel-edge); background: rgba(255,255,255,.04); color: var(--text); font-size: 16px; font-weight: 700; text-align: left; } .c-more span { width: 24px; font-size: 21px; text-align: center; color: #ffe08a; } .c-more .on { border-color: #ffe08a; }
+@media (max-width: 760px) {
+  .career.inside { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .train .train-board .train-type { display: none; }
+  .menu-panel.train { padding: 8px 8px 16px; gap: 10px; } .train .train-cols { gap: 10px; } .train .train-side { gap: 10px; } .train .setup-head + .train-small { text-align: center; }
+  /* The review: the board, what the coach says and the steps are on screen together. The rest is below. */
+  .career.at-review .c-tabs, .career.inside:has(.train-cols) .c-tabs { display: none; } .career.inside:has(.train-cols) { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .menu-panel.review { display: grid; gap: 8px; padding: 6px 6px calc(70px + env(safe-area-inset-bottom)); animation: none; transform: none; backdrop-filter: none; }
+  .review .setup-head .btn { padding: 8px 14px; min-height: 40px; } .review .train-facts { order: 3; } .review .rv-cols { gap: 8px; } .review .rv-cols > * { gap: 8px; } .review .train-board { gap: 6px; }
+  .review .rv-graph { height: 38px; } .review .rv-coach { min-height: 118px; padding: 10px 12px; gap: 7px; } .review .rv-coach h3 { font-size: 17px; }
+  .review .rv-steps { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); background: #0a1022; border-top: 1px solid rgba(111,166,238,.3); } .review .rv-steps .steps button { min-height: 46px; }
+}
+/* On its side there is room for the board and the words next to each other, in training and in reviews. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .train .train-cols, .review .rv-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; } .train .train-board { width: min(100%, calc(100dvh - 70px)); } .train .train-board .train-type { display: none; } .review .rv-graph { height: 40px; }
+  .menu-panel.review, .menu-panel.train { padding: 8px 12px; }
+}
+@media (max-width: 480px) { .menu-big-button { max-width: 100%; } .phone .result-buttons { display: grid; grid-template-columns: 1fr 1fr; } .phone .result { width: min(340px, calc(100vw - 24px)); } .phone .result-buttons .btn:only-child { grid-column: 1 / -1; } .sheet .wrap { gap: 8px; } }
+.setup-right, .setup-right > *, .field { min-width: 0; } .setup-right { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) {
+  .setup .pool-filters { grid-template-columns: 1fr 1fr; } .setup .pool-filters > :last-child { grid-column: 1 / -1; }
+  .setup-right .field { width: 100%; } .setup-right .menu-toggle { display: flex; width: 100%; } .setup-right .menu-toggle button { flex: 1 1 auto; min-height: 44px; padding: 8px 6px; }
+  .tc-row .chip-btn { min-height: 40px; } .setup .scout { border-width: 2px; padding: 12px; }
+  /* Play is always within reach once an opponent is chosen. */
+  .setup-right > .menu-big-button { position: sticky; z-index: 5; bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+@media (pointer: coarse), (max-width: 760px) { .train-book .train-link, .train-item .train-link { min-height: 40px; min-width: 44px; } .train-clock button { min-height: 38px; } .rv-scores button { min-height: 38px; } }

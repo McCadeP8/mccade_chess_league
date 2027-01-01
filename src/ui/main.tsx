@@ -5,6 +5,7 @@ import { App } from "./App";
 import "flag-icons/css/flag-icons.min.css";
 import "./styles.css";
 import "./think.css";
+import "./phone.css";
 
 const root = createRoot(document.getElementById("root")!);
 // Without the book bots still play, only without opening knowledge, so a failed load is no reason to stop.

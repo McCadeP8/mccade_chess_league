@@ -19,13 +19,13 @@ export function MyPage() {
       <div className="c-row"><PlayerPlate p={me} line={`${ordinal(rankOf(career, USER))} in the world`} /><Ovr value={myOvr(career)} /><button className="btn btn-gold" onClick={() => go({ at: "stats" })}>All your stats</button></div>
       <Ratings p={me} />
       <div className="c-cols">
-        <Card title="Skills"><SkillList levels={d.skills.levels} state={d.skills} /><button className="pill" onClick={() => go({ at: "training" })}>Train</button></Card>
+        <Card title="Skills"><SkillList levels={d.skills.levels} state={d.skills} /><div className="wrap"><button className="pill" onClick={() => go({ at: "training" })}>Train</button><button className="pill" onClick={() => go({ at: "guide" })}>What each skill does</button></div></Card>
         <Card title="Titles and norms">
           {d.titles.length ? <ul className="c-list">{d.titles.map((t) => <li key={t.title}><b className="title">{t.title}</b>{t.title && TITLE_WORDS[t.title]}, {shortDate(t)}</li>)}</ul> : <p className="c-muted">No title yet. Reach 2200 in a tournament to become a National Master.</p>}
           {me.title !== "GM" && (["IM", "GM"] as const).filter((t) => t !== me.title).map((t) => <p key={t}>{TITLE_WORDS[t]}: rating {t === "IM" ? 2400 : 2500} {d.earnedElo >= (t === "IM" ? 2400 : 2500) ? "reached" : "to reach"}, and norms from {Math.min(NORM_GAMES, covered(t))} of the {NORM_GAMES} games needed.</p>)}
           {d.norms.length > 0 && <ul className="c-list">{d.norms.map((n, i) => <li key={i}><b>{n.title} norm</b> {n.event}, {n.year}<small> · {plural(n.games, "game")}, performance {n.performance}</small></li>)}</ul>}
         </Card>
-        <Card title="Career rating and solo strength" className="c-span"><p className="c-muted">Solo strength is how well you play before the game has shown you anything.</p><SoloChart history={d.soloHistory} /></Card>
+        <Card title="Career rating and solo strength" className="c-span"><p className="c-muted">Your rating is you with your skills helping. Solo strength is how well you play before the game has shown you anything.</p><SoloChart history={d.soloHistory} /></Card>
         <Card title="Trophies"><Trophies career={career} id={USER} /></Card>
         <Card title="Records">
           <dl className="c-facts">

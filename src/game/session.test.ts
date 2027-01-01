@@ -34,6 +34,19 @@ describe("session", () => {
     expect(s.result).toEqual({ score: 1, how: "checkmate" });
     expect(s.move("e1", "e2")).toBe(false);
   });
+  it("gives you a moment before an instant reply, unless the bot is short of time", async () => {
+    const reply = async (b: number, settleMs?: number) => {
+      fake();
+      const s = make({ moves: moves(8), clocks: { w: 180_000, b }, ...(settleMs ? { settleMs } : {}) });
+      s.start(); anyMove(s);
+      let ms = 0;
+      for (; ms < 60_000 && s.history.length < 10 && !s.result; ms += 50) await vi.advanceTimersByTimeAsync(50);
+      s.stop(); vi.useRealTimers();
+      return ms;
+    };
+    expect(await reply(100_000, 450)).toBeGreaterThanOrEqual(450);
+    expect(await reply(3000, 450)).toBe(await reply(3000));
+  });
   it("refuses illegal moves", () => { const s = make(); s.start(); expect(s.move("e2", "e5")).toBe(false); expect(s.history).toHaveLength(0); s.stop(); });
   it("adds the increment, and loses on time", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });

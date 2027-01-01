@@ -3,6 +3,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { repertoireOf } from "../../bots/repertoire";
 import type { Career, Option } from "../../career/career";
 import { weekNumber } from "../../career/cycle";
+import { slower } from "../../career/coaching";
 import { rankings } from "../../career/league";
 import { botOverall, botSkills, levelCost, MAX_LEVEL, overall, type SkillState } from "../../career/skills";
 import { monthOf, SKILLS, type GameDate, type LeaguePlayer, type Skills } from "../../career/types";
@@ -73,12 +74,14 @@ export function Person({ id, elo, known }: { id: number; elo?: number; known?: N
 export const PlayerPlate = ({ p, speed = "classical", line }: { p: LeaguePlayer; speed?: Speed; line?: ReactNode }) =>
   // NM is this league's own title, which the plate only has to print.
   <Plate name={p.name} country={p.country} main={p.colors.main} accent={p.colors.accent} elo={p.ratings[speed]} title={p.title as Title} line={line ?? speed} />;
+/** Energy with what it does to you. */
+export const Energy = ({ value }: { value: number }) => <><span>{Math.round(value)}</span><Bar value={value} max={100} label={`${Math.round(value)} of 100`} /><small>{slower(value) >= 5 ? `${slower(value)}% slower to see things` : "Fresh"}</small></>;
 export const Bar = ({ value, max = MAX_LEVEL, label }: { value: number; max?: number; label: string }) => <span className="c-bar" role="img" aria-label={label}><i style={{ width: `${Math.max(0, Math.min(100, (100 * value) / max))}%` }} /></span>;
 export function SkillList({ levels, state }: { levels: Skills; state?: SkillState }) {
   return (
     <ul className="c-skills">{SKILLS.map((s) => {
       const n = levels[s], need = levelCost(n), have = state?.progress[s] ?? 0;
-      return <li key={s}><span>{s}</span><Bar value={n} label={`${n} of ${MAX_LEVEL}`} /><b>{n}</b>{state && <small>{n >= MAX_LEVEL ? "As high as it goes" : `${Math.ceil(need - have)} points to ${n + 1}`}</small>}</li>;
+      return <li key={s}><span>{s}</span><Bar value={n} label={`${n} of ${MAX_LEVEL}`} /><b>{n}</b>{state && <small>{n >= MAX_LEVEL ? "As high as it goes" : <><i className="c-toward" aria-hidden="true"><i style={{ width: `${Math.min(100, (100 * have) / need)}%` }} /></i>{`${plural(Math.ceil(need - have), "point")} to ${n + 1}`}</>}</small>}</li>;
     })}</ul>
   );
 }
@@ -152,6 +155,6 @@ export function EndWeek({ main = false }: { main?: boolean }) {
   const cls = main ? "menu-big-button small" : "btn btn-gold";
   if (semifinal) return <p className="c-muted">Play your Speed Chess semifinal before the week ends.</p>;
   return <div className="c-end">{days > 0
-    ? <Confirm className={cls} label={busy ? "Playing the week…" : "End the week"} disabled={busy} ask={`You still have ${plural(days, "training day")}. Unused days are lost.`} yes="End it anyway" onYes={end} />
+    ? <Confirm className={cls} label={busy ? "Playing the week…" : "End the week"} disabled={busy} ask={`You still have ${plural(days, "training day")}. Unused days are lost, and each could raise your skills or bring back energy.`} yes="End it anyway" onYes={end} />
     : <button className={cls} disabled={busy} onClick={end}>{busy ? "Playing the week…" : "End the week"}</button>}{problem}</div>;
 }

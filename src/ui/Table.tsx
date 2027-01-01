@@ -11,6 +11,7 @@ import { Thinker, type Seen, type ThinkSetup } from "../insight/thinker";
 import type { AnyTitle } from "../tournament/types";
 import { Board, trackPieces } from "./Board";
 import { engine } from "./engine";
+import { isTouch, Sheet, SMALL, useAwake, useMedia } from "./phone";
 import { Piece } from "./pieces";
 import { Plate } from "./Plate";
 import { sounds } from "./sound";
@@ -45,6 +46,7 @@ export function Table({ player, them, me, tc, color, saved, extra, rng, prep, th
   const [confirming, setConfirming] = useState(false);
   const [showResult, setShowResult] = useState(true);
   const [copied, setCopied] = useState(false);
+  const small = useMedia(SMALL), [menu, setMenu] = useState(false);
   /** Your move as it stands on the board, waiting for you to press the clock. */
   const [pending, setPending] = useState<Move | null>(null);
   const placed = useRef<Move | null>(null);
@@ -53,7 +55,7 @@ export function Table({ player, them, me, tc, color, saved, extra, rng, prep, th
   const touched = useRef<string | null>(saved?.touched ?? null);
   const warned = useRef(false);
   const { session, thinker } = useMemo(() => {
-    const session = new Session({ ...extra, player, elo: them.elo, userElo: me.elo, tc, color, prep, moves: saved?.moves, clocks: saved?.clocks, evals: saved?.evals, times: saved?.times, thinkingMs: saved?.thinkingMs, drawOffers: saved?.drawOffers }, engine(), rng ?? Math.random);
+    const session = new Session({ ...(think && { settleMs: 450 }), ...extra, player, elo: them.elo, userElo: me.elo, tc, color, prep, moves: saved?.moves, clocks: saved?.clocks, evals: saved?.evals, times: saved?.times, thinkingMs: saved?.thinkingMs, drawOffers: saved?.drawOffers }, engine(), rng ?? Math.random);
     const thinker = think ? new Thinker(engine(), session, think, !matchMedia("(prefers-reduced-motion: reduce)").matches) : null;
     thinker?.remember(saved?.analysis);
     return { session, thinker };
@@ -108,7 +110,13 @@ export function Table({ player, them, me, tc, color, saved, extra, rng, prep, th
       look();
     }, 100);
     window.addEventListener("pagehide", save);
-    return () => { clearInterval(timer); save(); session.stop(); thinker?.stop(); window.removeEventListener("pagehide", save); };
+    // A phone that is put away or takes a call stops the clocks, as if you had saved and left.
+    const away = () => {
+      if (session.result || !isTouch()) return;
+      if (document.visibilityState === "hidden") { save(); session.stop(); } else { session.start(); thinker?.update(); }
+    };
+    document.addEventListener("visibilitychange", away);
+    return () => { document.removeEventListener("visibilitychange", away); clearInterval(timer); save(); session.stop(); thinker?.stop(); window.removeEventListener("pagehide", save); };
     // eslint-disable-next-line
   }, []);
 
@@ -220,27 +228,15 @@ export function Table({ player, them, me, tc, color, saved, extra, rng, prep, th
     void navigator.clipboard.writeText(pgn.pgn()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => undefined);
   };
   const listEnd = useRef<HTMLDivElement>(null);
-  useEffect(() => { const el = listEnd.current; if (el) el.scrollTop = viewing === null ? el.scrollHeight : el.scrollTop; }, [count, viewing]);
+  useEffect(() => { const el = listEnd.current; if (!el) return; if (viewing === null) { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; } else el.querySelector(".phone-moves .on")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [count, viewing, small]);
+  useAwake(!session.result);
 
   const top: Color = flipped ? "w" : "b", bottom: Color = flipped ? "b" : "w";
   const done = session.result;
   const now = seen.current, sees = (kind: string) => live && !pending ? now?.signals.find((x) => x.kind === kind) : undefined, mate = sees("mate");
   const arrows = useMemo(() => (think && bag && live && !done && session.userToMove && !pending ? arrowsAt(bag, session.chess, me.elo) : []), [think, bag, live, done, count, pending, me.elo, session]);
   const pointing = pointed && live && !pending && session.userToMove ? { from: pointed.slice(0, 2), to: pointed.slice(2, 4) } : null;
-  return (
-    <div className="app" style={lookStyle(look)}>
-      <header className="top-bar">
-        <div className="top-title">
-          <h1>McCade's Chess League</h1>
-          <span className="event-name">{subtitle}</span>
-        </div>
-        <div className="top-buttons">
-          <button className="pill" onClick={() => setFlipped((f) => !f)}>Flip board</button>
-          {onLook && <button className="pill" onClick={onLook}>Board &amp; Pieces</button>}
-          <button className="pill" onClick={onExit}>{done ? exitLabel ?? "Menu" : "Save & leave"}</button>
-        </div>
-      </header>
-      <main className="game">
+  const table = (
         <section className="table-side">
           {plate(top)}
           <div className="board-wrap">
@@ -256,11 +252,86 @@ export function Table({ player, them, me, tc, color, saved, extra, rng, prep, th
           </div>
           {plate(bottom)}
         </section>
+  );
+  const clocks = (
         <div className={`chess-clock${options.pressClock ? "" : " auto"}${sees("onlyMove") ? " throb" : ""}`}>
           {plunger(top)}<div className="face">{face(top)}{period(top)}</div>
           <span className="clock-brand" aria-hidden="true">McCade's</span>
           <div className="face">{face(bottom)}{period(bottom)}</div>{plunger(bottom)}
         </div>
+  );
+  const thinking = thinker && <ThinkPanel thinker={thinker} seen={now} thinkingMs={Math.max(0, session.thinkingMs() - thinker.catchingUp)} yours={session.userToMove} over={!!done} canJump={(ms) => session.canAdvance(ms) && !thinker.catchingUp} only={options.touchMove && session.userToMove ? (pending?.from ?? touched.current) : null} onJump={jump} onPlay={playUci} onPoint={setPointed} />;
+  const offered = session.drawOffer && <div className="note offer"><span>{them.name} offers a draw. Play on to decline.</span><button className="btn btn-gold" onClick={() => session.acceptDraw()}>Accept the draw</button></div>;
+  const stepping = (
+          <div className="steps">
+            <button aria-label="First move" disabled={view === 0} onClick={() => setViewing(0)}>⏮</button>
+            <button aria-label="Back a move" disabled={view === 0} onClick={() => setViewing(view - 1)}>◀</button>
+            <button aria-label="Forward a move" disabled={live} onClick={() => setViewing(view + 1 >= count ? null : view + 1)}>▶</button>
+            <button aria-label="Latest move" disabled={live} onClick={() => setViewing(null)}>⏭</button>
+          </div>
+  );
+  if (small) return (
+    <div className={`app phone${thinker ? "" : " solo"}`} style={lookStyle(look)}>
+      <main className="game">
+        {table}
+        {clocks}
+        <section className="phone-panel">
+          {session.engineError && <div className="note bad">The chess engine stopped. Leave the game and press Continue to pick it up again.</div>}
+          {offered}
+          {session.drawAnswer && <div className="note">{them.name} declines the draw.</div>}
+          {count < 4 && !done && notes.map((n) => <div key={n} className="note">{n}</div>)}
+          {!done && thinking}
+          {!thinker && !done && <div className="phone-quiet"><b>{opening || (count ? "Irregular opening" : "Starting position")}</b><span>{session.userToMove ? "Your move" : `${them.name} is thinking`}</span></div>}
+          {done && <div className="phone-over"><button className="btn btn-gold" onClick={() => setShowResult(true)}>Result</button><button className="btn btn-dark" onClick={onExit}>{exitLabel ?? "Menu"}</button></div>}
+        </section>
+        <nav className="phone-bar" aria-label="Game">
+          <button className="phone-menu" aria-label="Game menu" onClick={() => { setConfirming(false); setMenu(true); }}>☰</button>
+          <div className="phone-moves" ref={listEnd}>{history.map((m, k) => <button key={k} className={view === k + 1 ? "on" : ""} aria-label={`Move ${Math.floor(k / 2) + 1}, ${m.san}`} onClick={() => setViewing(k + 1 === count ? null : k + 1)}>{k % 2 ? "" : <small>{k / 2 + 1}.</small>}{m.san}</button>)}{!count && <span>{color === "w" ? "You're White. Your move!" : `${them.name} opens with White.`}</span>}</div>
+          <button aria-label="Back a move" disabled={view === 0} onClick={() => setViewing(view - 1)}>◀</button>
+          <button aria-label="Forward a move" disabled={live} onClick={() => setViewing(view + 1 >= count ? null : view + 1)}>▶</button>
+        </nav>
+      </main>
+      {menu && <Sheet title="Your game" onClose={() => setMenu(false)}>
+        <p className="sheet-line"><b>{subtitle}</b><span>{opening || "Starting position"}</span></p>
+        {aside?.(session)}
+        {notes.map((n) => <div key={n} className="note">{n}</div>)}
+        <div className="actions">
+            {done ? <>
+              <button className="btn btn-gold" onClick={() => { setShowResult(true); setMenu(false); }}>{showResult ? "Result shown" : "Result"}</button>
+              <button className="btn btn-dark" onClick={copyPgn}>{copied ? "Copied!" : "Copy PGN"}</button>
+            </> : confirming ? <>
+              <button className="btn btn-fold" onClick={() => { setMenu(false); session.resign(); }}>Yes, resign</button>
+              <button className="btn btn-dark" onClick={() => setConfirming(false)}>Keep playing</button>
+            </> : <>
+              <button className="btn btn-dark" disabled={!session.canOfferDraw()} onClick={() => { session.offerDraw(); setMenu(false); }}>Offer draw</button>
+              <button className="btn btn-fold" onClick={() => setConfirming(true)}>Resign</button>
+            </>}
+          </div>
+        <div className="sheet-buttons">
+          <button className="btn btn-dark" onClick={() => { setFlipped((f) => !f); setMenu(false); }}>Flip board</button>
+          {onLook && <button className="btn btn-dark" onClick={() => { setMenu(false); onLook(); }}>Board &amp; Pieces</button>}
+          <button className="btn btn-dark" onClick={onExit}>{done ? exitLabel ?? "Menu" : "Save & leave"}</button>
+        </div>
+        {!done && <p className="train-small">Your clock keeps running while this is open.</p>}
+      </Sheet>}
+    </div>
+  );
+  return (
+    <div className="app" style={lookStyle(look)}>
+      <header className="top-bar">
+        <div className="top-title">
+          <h1>McCade's Chess League</h1>
+          <span className="event-name">{subtitle}</span>
+        </div>
+        <div className="top-buttons">
+          <button className="pill" onClick={() => setFlipped((f) => !f)}>Flip board</button>
+          {onLook && <button className="pill" onClick={onLook}>Board &amp; Pieces</button>}
+          <button className="pill" onClick={onExit}>{done ? exitLabel ?? "Menu" : "Save & leave"}</button>
+        </div>
+      </header>
+      <main className="game">
+        {table}
+        {clocks}
         <aside className={`game-panel${thinker ? " thinking" : ""}`}>
           <div className="opening"><small>Opening</small><span>{opening || (count ? "Irregular opening" : "Starting position")}</span></div>
           {count < 12 && notes.map((n) => <div key={n} className="note">{n}</div>)}
@@ -275,14 +346,9 @@ export function Table({ player, them, me, tc, color, saved, extra, rng, prep, th
             ))}
             {!count && <div className="moves-empty">{color === "w" ? "You're White. Your move!" : `${them.name} opens with White.`}</div>}
           </div>
-          <div className="steps">
-            <button aria-label="First move" disabled={view === 0} onClick={() => setViewing(0)}>⏮</button>
-            <button aria-label="Back a move" disabled={view === 0} onClick={() => setViewing(view - 1)}>◀</button>
-            <button aria-label="Forward a move" disabled={live} onClick={() => setViewing(view + 1 >= count ? null : view + 1)}>▶</button>
-            <button aria-label="Latest move" disabled={live} onClick={() => setViewing(null)}>⏭</button>
-          </div>
-          {thinker && <ThinkPanel thinker={thinker} seen={now} thinkingMs={Math.max(0, session.thinkingMs() - thinker.catchingUp)} yours={session.userToMove} over={!!done} canJump={(ms) => session.canAdvance(ms) && !thinker.catchingUp} only={options.touchMove && session.userToMove ? (pending?.from ?? touched.current) : null} onJump={jump} onPlay={playUci} onPoint={setPointed} />}
-          {session.drawOffer && <div className="note offer"><span>{them.name} offers a draw. Play on to decline.</span><button className="btn btn-gold" onClick={() => session.acceptDraw()}>Accept the draw</button></div>}
+          {stepping}
+          {thinking}
+          {offered}
           <div className="actions">
             {done ? <>
               <button className="btn btn-gold" onClick={() => setShowResult(true)}>{showResult ? "Result shown" : "Result"}</button>

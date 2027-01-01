@@ -8,6 +8,8 @@ import type { MoveTime } from "../game/session";
 import type { PositionAnalysis } from "../insight/analyse";
 import type { ClockNumbers, QualityNumbers } from "../career/stats";
 import { EMPTY_BAG, type Bag } from "../insight/bag";
+import type { Look as GameLook } from "./quickLook";
+import { isTouch } from "./phone";
 import { DEFAULT_LOOK, type Look } from "./themes";
 
 export interface Profile { readonly name: string; readonly country: string; readonly main: string; readonly accent: string; readonly ratings: Ratings }
@@ -15,7 +17,7 @@ export interface GameRecord {
   readonly date: string; readonly opponentId: number; readonly opponent: string; readonly opponentElo: number;
   readonly speed: Speed; readonly tc: string; readonly color: "w" | "b"; readonly score: Score; readonly how: string;
   readonly opening: string; readonly moves: readonly string[]; readonly rated: boolean; readonly change: number; readonly rating: number;
-  /** For the statistics. Quality is there when you played with Insight. */ readonly clock?: ClockNumbers; readonly quality?: QualityNumbers;
+  /** For the statistics. Quality comes from the look back after the game. */ readonly clock?: ClockNumbers; readonly quality?: QualityNumbers;
 }
 export interface GameSetup { readonly opponentId: number; readonly tc: string; readonly color: "w" | "b"; readonly rated: boolean;
   /** Thinking brings knowledge, with every skill at this level. */ readonly insight?: InsightLevel; readonly seed?: number }
@@ -39,8 +41,15 @@ export const loadGames = () => read<GameRecord[]>("games", []);
 export const addGame = (g: GameRecord) => write("games", [g, ...loadGames()].slice(0, 2000));
 /** Adds what the look back over a game found. */
 export const addQuality = (date: string, quality: QualityNumbers) => write("games", loadGames().map((g) => (g.date === date ? { ...g, quality } : g)));
+/** The look back over the latest games. Older ones are worked out again when asked for. */
+export const loadReviews = () => read<GameLook[]>("reviews", []);
+export const saveReviews = (l: readonly GameLook[]) => write("reviews", l);
 export const loadSaved = () => read<SavedGame | null>("current:2", null);
 export const saveCurrent = (g: SavedGame | null) => write("current:2", g);
+/** How the last quick game was set up, so the next one starts from there. */
+export interface LastSetup { readonly side: "w" | "b" | "random"; readonly rated: boolean; readonly insight: InsightLevel | null }
+export const loadSetup = () => read<LastSetup>("setup", { side: "random", rated: true, insight: null });
+export const saveSetup = (s: LastSetup) => write("setup", s);
 /** The opening bag of single games. Careers keep their own. */
 export const loadBag = () => read<Bag>("bag", EMPTY_BAG);
 export const saveBag = (b: Bag) => write("bag", b);
@@ -50,7 +59,7 @@ export const loadLook = (): Look => {
   return { ...DEFAULT_LOOK, ...old, ...(!now && old.set === "staunton" ? { set: DEFAULT_LOOK.set } : {}) };
 };
 export const saveLook = (l: Look) => write("look:2", l);
-export const loadOptions = (): Options => ({ sound: true, fastThink: true, dots: true, touchMove: true, pressClock: true, ...read<Partial<Options>>("options", {}) });
+export const loadOptions = (): Options => ({ sound: true, fastThink: true, dots: true, touchMove: !isTouch(), pressClock: !isTouch(), ...read<Partial<Options>>("options", {}) });
 export const saveOptions = (o: Options) => write("options", o);
 /** Opponents' ratings move too: the changes from your games, by player and speed. */
 export const loadShifts = () => read<Record<string, number>>("shifts:2", {});

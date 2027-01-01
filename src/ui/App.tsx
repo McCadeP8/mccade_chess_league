@@ -8,11 +8,12 @@ import { Piece } from "./pieces";
 import { Plate } from "./Plate";
 import { SetupScreen } from "./Setup";
 import { setSoundOn } from "./sound";
-import { loadGames, loadLook, loadOptions, loadProfile, loadSaved, loadShifts, saveLook, saveOptions, saveProfile, type GameSetup, type Options, type Profile, type SavedGame } from "./store";
+import { loadGames, loadLook, loadOptions, loadProfile, loadSaved, loadShifts, saveLook, saveOptions, saveProfile, type GameRecord, type GameSetup, type Options, type Profile, type SavedGame } from "./store";
 import { lookStyle, type Look } from "./themes";
 
 const CareerApp = lazy(() => import("./career/CareerApp").then((m) => ({ default: m.CareerApp })));
 const BookBrowser = lazy(() => import("./career/BookBrowser").then((m) => ({ default: m.BookBrowser })));
+const QuickReview = lazy(() => import("./QuickReviewScreen").then((m) => ({ default: m.QuickReview })));
 const ProfilePage = lazy(() => import("./stats/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 type Screen = "career" | "book" | "title" | "profile" | "setup" | "looks" | "games" | "options";
 const SWATCHES: [string, string][] = [["#2a62b4", "#8fbcf5"], ["#8f1f19", "#ffb4a8"], ["#1b6340", "#7fe0a8"], ["#5a34a6", "#c9a7ff"], ["#7a5a0c", "#ffe08a"], ["#111317", "#c9ccd3"], ["#0c646d", "#7fe5ee"], ["#8a1f5c", "#ff9fd4"]];
@@ -60,6 +61,8 @@ export function App() {
   const [shifts, setShifts] = useState(loadShifts);
   const [saved, setSaved] = useState(loadSaved);
   const [lookOver, setLookOver] = useState(false);
+  /** The quick game being looked back over. */
+  const [review, setReview] = useState<GameRecord | null>(null);
   const games = useMemo(loadGames, [game, screen]);
   setSoundOn(options.sound);
 
@@ -72,16 +75,18 @@ export function App() {
   // The game saves itself as it leaves the screen, so read it back after that.
   useEffect(() => { if (!game) { setSaved(loadSaved()); setShifts(loadShifts()); } }, [game]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (lookOver) setLookOver(false); else if (!game && profile && screen !== "career") setScreen("title"); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (lookOver) setLookOver(false); else if (!game && !review && profile && screen !== "career") setScreen("title"); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lookOver, game, profile, screen]);
+  }, [lookOver, game, profile, screen, review]);
+
+  if (review) return <Suspense fallback={<div className="app"><p className="pool-none">Opening…</p></div>}><QuickReview key={review.date} game={review} player={pool[review.opponentId - 1]} look={look} options={options} onBack={() => setReview(null)} /></Suspense>;
 
   if (game && profile) {
     const player = pool[game.setup.opponentId - 1]!;
     return <>
       <GameScreen key={game.key} setup={game.setup} player={player} elo={ratingOf(player, timeControl(game.setup.tc).speed)} profile={profile} look={look} options={options}
-        onProfile={keepProfile} onAgain={start} onExit={leave} onLook={() => setLookOver(true)} />
+        onProfile={keepProfile} onAgain={start} onExit={leave} onLook={() => setLookOver(true)} onReview={(g) => { setReview(g); setGame(null); setScreen("games"); }} />
       {lookOver && <div className="overlay"><LookScreen look={look} onChange={changeLook} onBack={() => setLookOver(false)} /></div>}
     </>;
   }
@@ -91,9 +96,9 @@ export function App() {
     list={<>
             {!games.length && <p className="pool-none">No games yet. Your results will show up here.</p>}
             <div className="games">{games.map((g) => (
-              <div key={g.date} className="game-row"><b className={`res res-${g.score * 2}`}>{g.score === 1 ? "W" : g.score === 0 ? "L" : "D"}</b>
+              <button key={g.date} className="game-row c-game" disabled={!g.moves.length} aria-label={`Review your game against ${g.opponent}`} onClick={() => setReview(g)}><b className={`res res-${g.score * 2}`}>{g.score === 1 ? "W" : g.score === 0 ? "L" : "D"}</b>
                 <span><b>{g.opponent}</b> ({g.opponentElo})<small>{g.color === "w" ? "White" : "Black"} · {g.speed} {g.tc} · {g.opening || "Irregular opening"} · {g.how}</small></span>
-                <i className={g.change >= 0 ? "up" : "down"}>{g.rated ? `${g.change >= 0 ? "+" : ""}${g.change}` : "casual"}</i></div>))}</div>
+                <i className={g.change >= 0 ? "up" : "down"}>{g.rated ? `${g.change >= 0 ? "+" : ""}${g.change}` : "casual"}</i></button>))}</div>
     </>} /></Suspense>;
 
   if (screen === "career" || screen === "book") return <Suspense fallback={<div className="app"><p className="pool-none">Opening…</p></div>}>{screen === "career" ? <CareerApp look={look} options={options} onExit={() => setScreen("title")} /> : <BookBrowser onBack={() => setScreen("title")} />}</Suspense>;

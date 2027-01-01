@@ -5,7 +5,7 @@ import { countryCode } from "../players/names";
 import { levelOf, SPEEDS, STYLE_TEXT, STYLES, type Player, type Speed } from "../players/pool";
 import { repertoireOf } from "../bots/repertoire";
 import { Plate } from "./Plate";
-import type { GameRecord, GameSetup, InsightLevel, Profile } from "./store";
+import { loadSetup, saveSetup, type GameRecord, type GameSetup, type InsightLevel, type Profile } from "./store";
 
 const elo = (lo: number, hi: number) => (_: Player, r: number) => r >= lo && r <= hi;
 const BANDS: readonly (readonly [string, (p: Player, rating: number) => boolean])[] = [
@@ -20,9 +20,10 @@ export function SetupScreen({ pool, ratingOf, profile, games, last, onStart, onB
 }) {
   const [tcId, setTc] = useState(last);
   const tc = timeControl(tcId), speed = tc.speed, mine = profile.ratings[speed];
-  const [side, setSide] = useState<"w" | "b" | "random">("random");
-  const [rated, setRated] = useState(true);
-  const [insight, setInsight] = useState<InsightLevel | null>(null);
+  const [before] = useState(loadSetup);
+  const [side, setSide] = useState<"w" | "b" | "random">(before.side);
+  const [rated, setRated] = useState(before.rated);
+  const [insight, setInsight] = useState<InsightLevel | null>(before.insight);
   const [query, setQuery] = useState("");
   const [band, setBand] = useState(0);
   const [style, setStyle] = useState("");
@@ -91,8 +92,9 @@ export function SetupScreen({ pool, ratingOf, profile, games, last, onStart, onB
             <div className="field"><span>Game</span><div className="menu-toggle"><button disabled={!!insight} className={rated && !insight ? "on" : ""} onClick={() => setRated(true)}>Rated</button><button className={!rated || insight ? "on" : ""} onClick={() => setRated(false)}>Casual</button></div></div>
           </div>
           <div className="field"><span>Insight</span><div className="menu-toggle">{([null, 20, 60, 99] as const).map((n) => <button key={String(n)} className={insight === n ? "on" : ""} onClick={() => setInsight(n)}>{n === null ? "Off" : `Skill ${n}`}</button>)}</div>
-            {insight && <p className="field-note">The longer you think, the more you see: blunders are crossed out, tactics glow, and the buttons under your moves let you skip ahead. These games are casual.</p>}</div>
-          <button className="menu-big-button small" onClick={() => onStart({ opponentId: chosen.id, tc: tcId, rated: rated && !insight, ...(insight ? { insight } : {}), color: side === "random" ? (Math.random() < 0.5 ? "w" : "b") : side })}>Play {chosen.name.split(" ")[0]}</button>
+            {insight && <p className="field-note">The longer you think, the more you see: blunders are crossed out, tactics glow, and the buttons under your moves let you skip ahead. These games are casual.</p>}
+            {!insight && rating - mine >= 250 && <p className="field-note">{chosen.name.split(" ")[0]} is {rating - mine} points above you. With Insight on, your clock becomes a weapon: thinking crosses out blunders and shows tactics. <button className="c-link" onClick={() => setInsight(99)}>Turn it on</button></p>}</div>
+          <button className="menu-big-button small" onClick={() => { saveSetup({ side, rated, insight }); onStart({ opponentId: chosen.id, tc: tcId, rated: rated && !insight, ...(insight ? { insight } : {}), color: side === "random" ? (Math.random() < 0.5 ? "w" : "b") : side }); }}>Play {chosen.name.split(" ")[0]}</button>
         </section>
       </div>
     </div>

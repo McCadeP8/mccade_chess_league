@@ -78,8 +78,8 @@ export const loose = (board: Board, side: Side): string[] => board.flatMap((m, i
 /** What the searches found. Kept apart from running them, so tests can use recorded ones. */
 export interface Searches { readonly all: Analysis; readonly top: Analysis | null; readonly pass: Analysis | null; /** For the best few moves: whether only one move was good enough at your next turns. */ readonly follow?: Readonly<Record<string, readonly boolean[]>> }
 
-export async function analysePosition(engine: Engine, fen: string, history: readonly string[] | null, opts: { ms?: number; depth?: number; topDepth?: number; signal?: AbortSignal } = {}): Promise<PositionAnalysis | null> {
-  const s = await search(engine, fen, history, opts);
+export async function analysePosition(engine: Engine, fen: string, history: readonly string[] | null, opts: { ms?: number; depth?: number; topDepth?: number; signal?: AbortSignal; /** A first judgement, as soon as every move has been looked at: good enough to tell bad moves, not for signals. */ onEarly?: (a: PositionAnalysis) => void } = {}): Promise<PositionAnalysis | null> {
+  const s = await search(engine, fen, history, { ...opts, ...(opts.onEarly && { onAll: (all: Analysis) => { const a = judge(fen, history, { all, top: null, pass: null }); if (a) opts.onEarly!(a); } }) });
   return s && judge(fen, history, s);
 }
 /**
@@ -87,7 +87,7 @@ export async function analysePosition(engine: Engine, fen: string, history: read
  * would do if you passed. They run in the background, so a bot's move always
  * goes first; one that was interrupted is started again. Null if cancelled.
  */
-export async function search(engine: Engine, fen: string, history: readonly string[] | null, { ms = 8000, depth = 12, topDepth = 16, signal }: { ms?: number; depth?: number; topDepth?: number; signal?: AbortSignal } = {}): Promise<Searches | null> {
+export async function search(engine: Engine, fen: string, history: readonly string[] | null, { ms = 8000, depth = 12, topDepth = 16, signal, onAll }: { ms?: number; depth?: number; topDepth?: number; signal?: AbortSignal; onAll?: (all: Analysis) => void } = {}): Promise<Searches | null> {
   const chess = new Chess(fen), legal = chess.moves().length;
   if (!legal) return null;
   const run = async (at: string, moves: readonly string[] | null, o: { depth: number; multiPv: number; ms: number; fresh?: boolean }) => {
@@ -100,6 +100,7 @@ export async function search(engine: Engine, fen: string, history: readonly stri
   // Shallow depths only mean anything to a search that has not been here before.
   const all = await run(fen, history, { depth, multiPv: legal, ms: ms * 0.6, fresh: true });
   if (!all) return null;
+  onAll?.(all);
   const top = legal > 1 ? await run(fen, history, { depth: topDepth, multiPv: Math.min(6, legal), ms: ms * 0.35 }) : null;
   if (signal?.aborted) return null;
   const skip = passed(chess);

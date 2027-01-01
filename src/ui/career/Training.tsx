@@ -3,9 +3,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Move } from "chess.js";
 import { goalReached, nextEndgames, type Endgame } from "../../career/endgames";
 import { guessTurns, scoreGuess, type FamousFile, type FamousGame, type GuessScore } from "../../career/famous";
+import { adviseDay, levelUp, slower } from "../../career/coaching";
 import { isSolution, pickDue } from "../../career/puzzles";
-import { ACTIVITIES, COACH_COST, trainingDay, type Activity } from "../../career/skills";
-import { SKILLS, type Puzzle } from "../../career/types";
+import { ACTIVITIES, COACH_COST, DRILL_A_DAY, DRILL_SECONDS, effortOf, trainingDay, type Activity } from "../../career/skills";
+import { SKILLS, type Puzzle, type Skill } from "../../career/types";
 import { repertoireOf } from "../../bots/repertoire";
 import { learnLine } from "../../insight/bag";
 import { Plate } from "../Plate";
@@ -15,16 +16,18 @@ import { Line, PlayBoard, useAsk, useKeys, type Arrow } from "./train-board";
 import { agreesToDraw, bestMove, eventGames, GUESSES, inPieces, keyMoments, lessonOf, LineFinder, lossText, moveText, nameIndex, pickFamous, playLine, plural, plyOfFen, pointsBySkill, rateMoves, sideName, START, studyChoices, verdict, type Moment, type Side, type StudyChoice } from "./train-lib";
 
 type Report = Parameters<ReturnType<typeof useCareer>["career"]["train"]>[1];
-export interface Day { readonly activity: Activity; readonly points: { readonly skill: string; readonly points: number }[]; readonly levels: { readonly skill: string; readonly from: number; readonly to: number }[]; readonly energy: number; readonly cost: number; readonly note: string }
+export interface Day { readonly activity: Activity; readonly points: { readonly skill: string; readonly points: number }[]; readonly levels: { readonly skill: Skill; readonly from: number; readonly to: number }[]; readonly energy: number; /** What is left. */ readonly left: number; readonly cost: number; readonly note: string }
 /** Uses the day. `stay` keeps the activity on screen. False if it could not be done. */
 type Spend = (r: Report, note: string, stay?: boolean) => boolean;
 
 const TEXT: Record<Activity, { title: string; what: string; raises: string }> = {
   puzzles: { title: "Your missed positions", what: "Up to 10 positions you got wrong in your own games.", raises: "3 points a puzzle in the skill it tests" },
+  drill: { title: "Clock drill", what: `Positions you have missed before, with ${DRILL_SECONDS} seconds for each.`, raises: "Up to 7.5 Time management and 7.5 Composure" },
   opening: { title: "Opening study", what: "Learn the next four half-moves of a line, then play them from memory.", raises: "10 Openings, and the line goes in your bag" },
   endgame: { title: "Endgame practice", what: "Play a famous kind of endgame out against the engine.", raises: "15 Endgame" },
   famous: { title: "Famous game", what: "Guess the winner's moves in a real game between top players.", raises: "7.5 Positional and 7.5 Calculation" },
   review: { title: "Review with your opponent", what: "Go back over the moments that decided your last event.", raises: "7.5 Positional and 7.5 Calculation" },
+  fitness: { title: "Exercise", what: "A run and an early night. Games take less out of you.", raises: "15 Stamina" },
   scout: { title: "Scout your next opponent", what: "See the openings they usually head for, and prepare for them.", raises: "Lines for your bag" },
   rest: { title: "Rest", what: "A day off. When you are tired, you see things more slowly.", raises: "Energy" },
 };
@@ -38,7 +41,7 @@ export function Training() {
   /** So a double click never uses two days. */
   const used = useRef(false);
   const helped = coach && d.money >= COACH_COST;
-  const review = useMemo(() => (d.canReview ? keyMoments(eventGames(career)) : { moments: [], waiting: 0 }), [career, d.canReview, d.games]);
+  const review = useMemo(() => (d.canReview ? keyMoments(eventGames(career)) : { moments: [], waiting: 0 }), [career, d.canReview, d.games]), tip = adviseDay(career);
   // Reviews that were cut short go on, since training is made from them.
   useEffect(() => { for (const g of eventGames(career)) if (g.insight) startReview(ui, g.id); }, [career]);
   const due = pickDue(d.puzzles, career.today).length, soon = d.puzzles.length ? Math.min(...d.puzzles.map((p) => p.due)) - career.today : null;
@@ -50,7 +53,7 @@ export function Training() {
     try {
       used.current = true;
       const awards = act((c) => c.train(activity, { ...r, coach: helped && !["rest", "scout"].includes(activity) })), after = career.data.skills.levels;
-      setDay({ activity, points: pointsBySkill(awards), levels: SKILLS.flatMap((s) => (after[s] > before[s] ? [{ skill: s, from: before[s], to: after[s] }] : [])), energy: Math.round(career.data.energy - energy), cost: money - career.data.money, note });
+      setDay({ activity, points: pointsBySkill(awards), levels: SKILLS.flatMap((s) => (after[s] > before[s] ? [{ skill: s, from: before[s], to: after[s] }] : [])), energy: Math.round(career.data.energy - energy), left: Math.round(career.data.energy), cost: money - career.data.money, note });
       if (!stay) setDoing(null);
       return true;
     } catch (e) { used.current = false; setError(e instanceof Error ? e.message : String(e)); return false; }
@@ -68,6 +71,7 @@ export function Training() {
       <Frame title={TEXT[doing].title} onBack={leave} back={over ? "← Training" : "← Leave"} note={over ? undefined : `${helped && doing !== "rest" && doing !== "scout" ? "Coach here today: double points. " : ""}The day is only used when you finish.`}>
         {error && <div className="note bad" role="alert">{error}</div>}
         {doing === "puzzles" && <Puzzles spend={go} />}
+        {doing === "drill" && <Drill spend={go} />}
         {doing === "opening" && <Study spend={go} />}
         {doing === "endgame" && <Endgames spend={go} />}
         {doing === "famous" && <Famous spend={go} />}
@@ -79,17 +83,18 @@ export function Training() {
   return (
     <Frame title="Training" onBack={back}>
       <div className="train-facts">
-        <span><b>{career.days}</b> {career.days === 1 ? "day" : "days"} left</span><span>Energy <b>{Math.round(d.energy)}</b> of 100</span><span>Money <b>${d.money.toLocaleString("en-US")}</b></span>
+        <span><b>{career.days}</b> {career.days === 1 ? "day" : "days"} left</span><span>Energy <b>{Math.round(d.energy)}</b> of 100{slower(d.energy) >= 5 && <small> · you see things {slower(d.energy)}% slower</small>}</span><span>Money <b>${d.money.toLocaleString("en-US")}</b></span>
       </div>
       <label className="opt train-coach"><input type="checkbox" checked={helped} disabled={d.money < COACH_COST} onChange={(e) => setCoach(e.target.checked)} /><span><b>Hire a coach for the day: ${COACH_COST}</b><small>{d.money < COACH_COST ? "You cannot afford one yet" : "Doubles the points, except for scouting and resting"}</small></span></label>
       {error && <div className="note bad" role="alert">{error}</div>}
+      {tip && <div className="note train-tip"><b>Your coach suggests: {TEXT[tip.activity].title}</b><span>{tip.why}.</span></div>}
       <div className="train-cards">
         {ACTIVITIES.map((a) => {
-          const free = a === "scout" && scouted, why = free ? null : reason(a), rest = trainingDay("rest", { age: career.age }).energy;
+          const free = a === "scout" && scouted, why = free ? null : reason(a), rest = trainingDay("rest", { age: career.age }).energy, quick = a === "rest" ? "A quiet day. You feel fresher." : a === "fitness" ? "A good day outside. Your legs are tired, but the next long game will feel shorter." : null;
           return (
-            <button key={a} className="train-card" disabled={!!why} onClick={() => { if (a !== "rest") open(a); else { used.current = false; spend("rest")({}, "A quiet day. You feel fresher."); } }}>
+            <button key={a} className={`train-card${tip?.activity === a ? " best" : ""}`} disabled={!!why} onClick={() => { if (!quick) open(a); else { used.current = false; spend(a)({}, quick); } }}>
               <b>{TEXT[a].title}</b><span>{TEXT[a].what}</span>
-              <small>{a === "rest" ? `Up to ${rest} energy` : a === "puzzles" && due ? `${due} due · ${TEXT[a].raises}` : TEXT[a].raises}{helped && a !== "rest" && a !== "scout" ? " · doubled" : ""}</small>
+              <small>{a === "rest" ? `Up to ${rest} energy` : a === "puzzles" && due ? `${due} due · ${TEXT[a].raises}` : TEXT[a].raises}{helped && a !== "rest" && a !== "scout" ? " · doubled" : ""}{effortOf(a) ? ` · costs ${effortOf(a)} energy` : ""}</small>
               {why ? <em>{why}</em> : free ? <em>Already scouted: look again for free</em> : null}
             </button>
           );
@@ -115,8 +120,8 @@ export function DayDone({ day, days, onMore, onDone }: { day: Day; days: number;
       <p>{day.note}</p>
       {day.points.length > 0 && <ul>{day.points.map((p) => <li key={p.skill}><b className="up">+{p.points}</b> {p.skill}</li>)}</ul>}
       {!day.points.length && day.activity !== "rest" && day.activity !== "scout" && <p className="train-small">No points this time, but the positions will be back.</p>}
-      {day.levels.map((l) => <div className="note" key={l.skill}><b>{l.skill} went up: {l.from} → {l.to}</b></div>)}
-      {day.activity === "rest" && <p><b className="up">+{day.energy}</b> energy</p>}
+      {day.levels.map((l) => { const now = levelUp(l.skill, l.from, l.to); return <div className="note" key={l.skill}><b>{l.skill} went up: {l.from} → {l.to}</b>{now && <><br />{now}</>}</div>; })}
+      {day.energy !== 0 && <p className="train-small"><b className={day.energy > 0 ? "up" : ""}>{day.energy > 0 ? "+" : "−"}{Math.abs(day.energy)}</b> energy, {day.left} of 100 left</p>}
       {day.cost > 0 && <p className="train-small">The coach cost ${day.cost}.</p>}
       <div className="wrap">{days > 0 && <button className="btn btn-call" onClick={onMore}>Train again ({plural(days, "day")} left)</button>}<button className="btn btn-gold" autoFocus onClick={onDone}>Done</button></div>
     </div>
@@ -158,6 +163,43 @@ export function Puzzles({ spend }: { spend: Spend }) {
           {!last && <button className="btn btn-gold" autoFocus onClick={() => { setI(i + 1); setAnswer(null); setAt(0); }}>Next position</button>}
           <button className={`btn ${last ? "btn-gold" : "btn-dark"}`} onClick={finish}>{last ? "Finish the day" : "Stop here and finish the day"}</button>
         </div>
+      </>}
+    </Split>
+  );
+}
+
+// ---- Clock drill ----
+/** Positions you once missed, against the clock. It does not change when they come back as puzzles. */
+export function Drill({ spend }: { spend: Spend }) {
+  const { career, look, options } = useCareer();
+  // A different handful each day.
+  const [list] = useState(() => { const all = career.data.puzzles, from = (career.today * 7) % Math.max(1, all.length); return [...all.slice(from), ...all.slice(0, from)].slice(0, DRILL_A_DAY); });
+  const [on, setOn] = useState(false), [i, setI] = useState(0), [solved, setSolved] = useState<Puzzle[]>([]), [answer, setAnswer] = useState<string | null>(null), [left, setLeft] = useState(DRILL_SECONDS * 1000);
+  const p = list[i], right = !!p && !!answer && isSolution(p, answer), last = i === list.length - 1, running = on && !!p && answer === null;
+  useEffect(() => {
+    if (!running) return;
+    const until = performance.now() + DRILL_SECONDS * 1000;
+    const t = setInterval(() => { const ms = Math.max(0, until - performance.now()); setLeft(ms); if (!ms) setAnswer(""); }, 100);
+    return () => clearInterval(t);
+  }, [running, i]);
+  const played = useMemo(() => (p && answer ? playLine([answer], p.fen) : []), [p, answer]), best = useMemo(() => (p ? playLine([p.best], p.fen)[0] : undefined), [p]);
+  if (!p) return <p>There are no positions for a drill yet. They come from your own games.</p>;
+  if (!on) return (
+    <div className="train-stack">
+      <p>{plural(list.length, "position")} from your own games, {DRILL_SECONDS} seconds each. Find a good move before the time runs out. It is about a calm head when the clock is low, so trust yourself and play.</p>
+      <p className="train-small">Each one you get is worth 0.75 Time management and 0.75 Composure.</p>
+      <div className="wrap"><button className="btn btn-gold" autoFocus onClick={() => setOn(true)}>Start the clock</button></div>
+    </div>
+  );
+  const color = p.fen.split(" ")[1] as Side, next = () => { setI(i + 1); setAnswer(null); setLeft(DRILL_SECONDS * 1000); };
+  const clock = <div className={`drill-clock${left < 6000 ? " low" : ""}`} role="timer" aria-label={`${Math.ceil(left / 1000)} seconds left`}><i style={{ width: `${left / (DRILL_SECONDS * 10)}%` }} /><b>{(left / 1000).toFixed(left < 10_000 ? 1 : 0)}</b></div>;
+  return (
+    <Split board={<div className="train-stack">{clock}<PlayBoard key={i} look={look} dots={options.dots} start={p.fen} moves={played} flipped={color === "b"} onMove={running ? (m) => { setAnswer(m.san); if (isSolution(p, m.san)) setSolved([...solved, p]); } : undefined} arrows={answer !== null && !right ? arrowOf(best) : undefined} /></div>}>
+      <p className="train-small">Position {i + 1} of {list.length} · {solved.length} solved</p>
+      <h3>{sideName(color)} to move</h3>
+      {answer !== null && <>
+        <div className={`note${right ? " good" : " bad"}`} role="status"><b>{right ? "Right!" : answer ? `Not ${answer}.` : "Out of time."}</b>{right ? "" : ` The move was ${p.best}.`}</div>
+        <button className="btn btn-gold" autoFocus onClick={last ? () => spend({ tried: [], solved }, `${solved.length} of ${list.length} in time.`) : next}>{last ? "Finish the day" : "Next position"}</button>
       </>}
     </Split>
   );

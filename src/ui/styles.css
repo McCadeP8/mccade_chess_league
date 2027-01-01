@@ -162,6 +162,7 @@ button, input, select { font: inherit; }
 .field-row { display: flex; flex-wrap: wrap; gap: 14px 22px; }
 .field-row .field { width: auto; }
 .field-row .menu-toggle button { padding: 8px 14px; font-size: 13px; }
+.c-link { border: 0; background: none; padding: 0; color: #ffe08a; text-decoration: underline; cursor: pointer; }
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .chip-btn { border: 1px solid var(--panel-edge); background: rgba(0,0,0,.3); color: var(--text); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .chip-btn:hover { border-color: #ffe08a; }

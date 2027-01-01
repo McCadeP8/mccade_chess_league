@@ -27,7 +27,7 @@ export function ProfilePage({ games, pool, head, list, onBack }: { games: readon
       {head}
       {careers.length > 0 && <Card title="Show"><Tabs value={from} onChange={setFrom} label="Which games" items={[["quick", "Quick games"], ...careers.map((c) => [c.slot, `Career ${c.slot}: ${c.career.me.name}`] as const)]} /></Card>}
       {failed && <p className="note bad" role="alert">One of your careers could not be read, so it is not shown here.</p>}
-      {career ? <CareerStats key={from} career={career} /> : <StatsView key="quick" games={quick} insight="Quick games count here when you play them with Insight on." list={list} />}
+      {career ? <CareerStats key={from} career={career} /> : <StatsView key="quick" games={quick} insight="Quick games count here once they have been looked back over, which happens by itself after each new one." list={list} />}
     </section></main></div></div>
   );
 }

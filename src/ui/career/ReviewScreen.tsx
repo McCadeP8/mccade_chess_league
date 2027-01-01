@@ -8,6 +8,9 @@ import { openingName, positionKey } from "../../chess/openings";
 import { controlLabel, timeControl } from "../../game/timeControls";
 import { GRADE, gradeGame, type Grade } from "../../insight/grade";
 import { onParts, partOf, startReview, startScan } from "./CareerGame";
+import type { Scan } from "../../insight/scan";
+import type { Options } from "../store";
+import type { Look } from "../themes";
 import { useCareer } from "./context";
 import { Graph, isBad, Mark, Scores, SideBar } from "./review-parts";
 import { Line, PlayBoard, useAsk, useKeys, type Arrow } from "./train-board";
@@ -19,27 +22,29 @@ type Part = (typeof PARTS)[number];
 interface Branch { readonly from: number; readonly moves: readonly Move[]; readonly at: number; readonly kind: "line" | "play" | "find"; readonly title: string; readonly said?: string; readonly solved?: boolean }
 
 export function ReviewScreen({ gameId }: { gameId: number }) {
-  const { career, back } = useCareer(), game = career.data.games.find((g) => g.id === gameId);
+  const ui = useCareer(), { career, back, look, options } = ui, game = career.data.games.find((g) => g.id === gameId);
+  const growing = useSyncExternalStore(onParts, () => partOf(career.data.seed, gameId), () => undefined), waiting = !!game && unfinished(game), scanned = !!game?.scan;
+  // Carries on with whatever was cut short, say by closing the browser. Does nothing if it is being made.
+  useEffect(() => { if (!game) return; if (waiting) startReview(ui, gameId); else if (!scanned) startScan(ui, gameId); }, [waiting, scanned, gameId]);
   if (!game) return <div className="menu-panel narrow"><p>That game is no longer kept.</p><button className="btn btn-gold" onClick={back}>Done</button></div>;
-  return <Viewer key={gameId} game={game} />;
+  return <GameViewer key={gameId} game={game} growing={growing} waiting={waiting} look={look} options={options} back={back} />;
 }
 /** How you were thinking is kept until the review is complete. Placement games and very old ones never get one. */
 export const unfinished = (g: StoredGame) => !!g.insight;
 
-function Viewer({ game }: { game: StoredGame }) {
-  const ui = useCareer(), { career, back, look, options } = ui, { ask, stop } = useAsk(), { review } = game;
+export interface ViewerProps { readonly game: StoredGame; /** The scan while it is being made. */ readonly growing?: Scan; /** The review is still on its way. */ readonly waiting: boolean; readonly look: Look; readonly options: Options; readonly back: () => void }
+/** The review itself, for a game from anywhere: a career or a quick game. */
+export function GameViewer({ game, growing, waiting, back, look, options }: ViewerProps) {
+  const { ask, stop } = useAsk(), { review } = game, quick = game.event === "quick", parts = quick ? PARTS.filter((p) => p !== "Takeaways" && (p !== "Your clock" || !!game.times?.length)) : PARTS;
   const all = useMemo(() => playLine(game.moves), [game.moves]), me = game.color, other: Side = me === "w" ? "b" : "w", them = game.opponentName;
   const [view, setView] = useState(0), [branch, setBranch] = useState<Branch | null>(null), [flipped, setFlipped] = useState(me === "b"), [part, setPart] = useState<Part>("Overview");
   /** Evaluations of positions off the game's path, from White's side. */
   const [evals, setEvals] = useState<Record<string, number>>({}), [thinking, setThinking] = useState(false);
-  const waiting = unfinished(game), growing = useSyncExternalStore(onParts, () => partOf(career.data.seed, game.id), () => undefined);
   const scan = game.scan ?? growing ?? [], graded = useMemo(() => gradeGame(all, scan), [all, scan]), scanned = !!game.scan;
   const moments = useMemo(() => (review ? momentsOf(review, game.moves, (ply) => graded[ply] && graded[ply].before - graded[ply].after) : []), [review, game.moves, graded]);
   const moves = useMemo(() => (branch ? [...all.slice(0, branch.from), ...branch.moves.slice(0, branch.at)] : all.slice(0, view)), [all, view, branch]);
   const last = moves.at(-1), fen = last?.after ?? START, over = useMemo(() => verdict(START, moves, me), [moves, me]);
   const opening = useMemo(() => openingName(game.moves), [game.moves]);
-  // Carries on with whatever was cut short, say by closing the browser. Does nothing if it is being made.
-  useEffect(() => { if (waiting) startReview(ui, game.id); else if (!scanned) startScan(ui, game.id); }, [waiting, scanned, game.id]);
 
   const onPath = !branch || !branch.at, spot = onPath ? scan[branch ? branch.from : view] : undefined;
   const cp = over ? (over.result === 0.5 ? 0 : (over.result === 1) === (me === "w") ? 10_000 : -10_000) : spot ? (fen.split(" ")[1] === "w" ? spot.cp : -spot.cp) : evals[fen];
@@ -195,7 +200,7 @@ function Viewer({ game }: { game: StoredGame }) {
           <div className="moves rv-moves" ref={list}>
             {Array.from({ length: Math.ceil(all.length / 2) }, (_, i) => <div className="move-row" key={i}><span>{i + 1}.</span>{[i * 2, i * 2 + 1].map((k) => { const g = graded[k]; return all[k] ? <button key={k} className={(branch ? branch.from : view) === k + 1 ? "on" : ""} aria-label={`${moveText(k, all[k]!.san)}${g ? `, ${GRADE[g.grade].name}` : ""}`} onClick={() => go(k + 1)}>{g && <Mark grade={g.grade} />}{all[k]!.san}</button> : <i key={k} />; })}</div>)}
           </div>
-          <div className="wrap" role="group" aria-label="Parts of the review">{PARTS.map((p) => <button key={p} className={`chip-btn${part === p ? " on" : ""}`} aria-pressed={part === p} onClick={() => setPart(p)}>{p}{p === "Key moments" && moments.length ? ` ${moments.length}` : ""}</button>)}</div>
+          <div className="wrap" role="group" aria-label="Parts of the review">{parts.map((p) => <button key={p} className={`chip-btn${part === p ? " on" : ""}`} aria-pressed={part === p} onClick={() => setPart(p)}>{p}{p === "Key moments" && moments.length ? ` ${moments.length}` : ""}</button>)}</div>
           {review && waiting && <p className="train-small" role="status">Still looking through your game: more may turn up.</p>}
           <section className="train-part" aria-label={part}>{body()}</section>
         </div>

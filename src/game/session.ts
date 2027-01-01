@@ -22,6 +22,8 @@ export interface SessionSetup {
   readonly drawFrom?: number;
   /** Bots offer draws in career games. One that must win never offers or accepts. */
   readonly botOffersDraws?: boolean; readonly botMustWin?: boolean;
+  /** The least time a bot takes over a move, in ms, so that there is time to look at what comes next. Dropped when its clock is low. */
+  readonly settleMs?: number;
   /** From a save: thinkingMs(), times and drawOffers as they were. */
   readonly thinkingMs?: number; readonly times?: readonly MoveTime[]; readonly drawOffers?: { readonly user: number; readonly bot: number };
 }
@@ -160,10 +162,10 @@ export class Session {
     }
     if (turn !== this.turn || !this.running) return;
     const now = performance.now(), spent = now - this.since;
-    const free = this.history.length < 2;
-    const think = free ? 500 + this.rng() * 700 : Math.max(choice.thinkMs, spent);
+    const free = this.history.length < 2, settle = this.atTurnStart > 20_000 ? this.setup.settleMs ?? 0 : 0;
+    const think = free ? 500 + this.rng() * 700 : Math.max(choice.thinkMs, spent + settle);
     const wait = Math.min(think, this.fastThink ? LONGEST_WAIT[tc.speed] : Infinity);
-    const left = Math.max(120, wait - spent);
+    const left = Math.max(120, settle, wait - spent);
     if (!free) this.spend = { t0: now, t1: now + left, c0: Math.max(0, this.atTurnStart - spent), c1: Math.max(0, this.atTurnStart - think) };
     this.timers = [setTimeout(() => {
       if (turn !== this.turn || !this.running) return;

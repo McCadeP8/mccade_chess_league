@@ -13,7 +13,7 @@ import { startMs, type Thinker } from "../../insight/thinker";
 import type { Player } from "../../players/pool";
 import { captain } from "../../tournament/event";
 import { USER, type UserTurn } from "../../tournament/types";
-import { engine } from "../engine";
+import { inTurn } from "../reviewer";
 import { scoutUser, type GameRecord } from "../store";
 import { Table, type Sitter, type TableSave } from "../Table";
 import { OtherBoards } from "./OtherBoards";
@@ -31,16 +31,13 @@ const underway = new Set<string>();
 const parts = new Map<string, Scan>(), watching = new Set<() => void>();
 export const partOf = (seed: number, gameId: number) => parts.get(`${seed}:${gameId}`);
 export const onParts = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
-/** One game at a time, so that looking through several does not make them all wait. */
-let queue: Promise<unknown> = Promise.resolve();
-const inTurn = (work: () => Promise<unknown>) => { queue = queue.then(work).catch(console.error); return queue; };
 /** Works out how every position of a game stood, for any game that does not have it yet. */
 export function startScan(ui: Pick<CareerUI, "career" | "act">, gameId: number): void {
   const { career } = ui, g = career.data.games.find((x) => x.id === gameId), key = `${career.data.seed}:${gameId}`;
   if (!g || g.scan || underway.has(`scan ${key}`)) return;
   underway.add(`scan ${key}`);
   const tell = (s: Scan | null) => { if (s) parts.set(key, s); else parts.delete(key); watching.forEach((f) => f()); };
-  void inTurn(async () => { const scan = await scanGame(engine(), g.moves, { onPart: tell }); if (scan) ui.act((c) => c.attachScan(gameId, scan)); }).finally(() => { underway.delete(`scan ${key}`); tell(null); });
+  void inTurn(async (engine) => { const scan = await scanGame(engine, g.moves, { onPart: tell }); if (scan) ui.act((c) => c.attachScan(gameId, scan)); }).finally(() => { underway.delete(`scan ${key}`); tell(null); });
 }
 /** Works out the review of a finished game in the background. Safe to call again: it carries on after a restart, and counts once. */
 export function startReview(ui: Pick<CareerUI, "career" | "act">, gameId: number): void {
@@ -50,7 +47,7 @@ export function startReview(ui: Pick<CareerUI, "career" | "act">, gameId: number
   underway.add(key);
   // The scan is quick and shows the most, so it goes first.
   startScan(ui, gameId);
-  void inTurn(() => afterGame(engine(), { moves: g.moves, color: g.color, times: g.times ?? [], classical: g.speed === "classical", insight: how, from: g.label, today: career.today }, { known: kept.get(gameId), bag: () => career.data.bag, onPart: (r) => ui.act((c) => c.previewReview(gameId, r)) })
+  void inTurn((engine) => afterGame(engine, { moves: g.moves, color: g.color, times: g.times ?? [], speed: g.speed, insight: how, from: g.label, today: career.today }, { known: kept.get(gameId), bag: () => career.data.bag, onPart: (r) => ui.act((c) => c.previewReview(gameId, r)) })
     .then((r) => { if (r) ui.act((c) => c.attachReview(gameId, r.review, { ...r, bag: r.bag })); }))
     .finally(() => { underway.delete(key); kept.delete(gameId); });
 }
@@ -118,6 +115,7 @@ function Playing({ turn, gameKey, saved, store, slot, onDone }: { turn: GameTurn
       <div className="result menu-fade" role="dialog" aria-label="Result">
         <div className="result-title">{won ? "You win!" : ended.result.armageddon || ended.result.score === 0 ? "You lose" : "Draw"}</div>
         <div className="result-how">by {ended.result.how}{ended.result.armageddon && ended.result.score === 0.5 ? ", which wins for Black" : ""}</div>
+        {ended.game.energy && <div className="result-how small">Energy {Math.round(ended.game.energy[0])} → {Math.round(ended.game.energy[1])}</div>}
         <div className="result-buttons"><button className="btn btn-gold" onClick={() => onDone(ended)}>Continue</button><button className="btn btn-dark" onClick={hide}>Look at the board</button></div>
       </div>)} />;
 }

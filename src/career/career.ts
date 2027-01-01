@@ -22,7 +22,7 @@ import { bigSwiss, normEarned, normTracker, titlesEarned, type NormEvent, type N
 import { nextOpponent, PLACEMENT_GAMES, startingRating } from "./placement";
 import { afterAttempt, mergePuzzles } from "./puzzles";
 import type { Review } from "./review";
-import { addEnergy, applyAwards, COACH_COST, eventAwards, MAX_ENERGY, newSkills, overall, roundEnergy, trainingDay, type Activity, type Award, type SkillState } from "./skills";
+import { addEnergy, applyAwards, COACH_COST, eventAwards, MAX_ENERGY, newSkills, overall, DRILL_NEEDS, effortOf, roundEnergy, TOO_TIRED, trainingDay, weekEnergy, type Activity, type Award, type SkillState } from "./skills";
 import { SAVE_VERSION } from "./store";
 import { bookSize, openingName } from "../chess/openings";
 import { clockNumbers, NO_TRAINING, type ClockNumbers, type QualityNumbers, type TrainingTally } from "./stats";
@@ -36,6 +36,7 @@ export interface StoredGame extends CareerGame {
   /** For the statistics, and kept when the review is not: your rating as it began, the opening, the clock and how well you played. */ readonly elo?: number; readonly opening?: string; readonly clock?: ClockNumbers; readonly quality?: QualityNumbers;
   /** Every position of the game as the engine sees it, kept as long as the review. */ readonly scan?: Scan;
   /** How you were thinking, until the review has been made from it. */ readonly insight?: Played;
+  /** Your energy before and after it. */ readonly energy?: readonly [number, number];
 }
 export interface GameReport {
   readonly score: Score; readonly how: string; readonly moves: readonly string[]; readonly times?: StoredGame["times"]; readonly usedMs?: number; readonly budgetMs?: number;
@@ -81,8 +82,11 @@ export interface CareerData {
   busyWeek?: number;
   scouted: number[];
   /** Days trained and puzzles tried, for the statistics. */ training?: TrainingTally;
+  /** What the coach has told you, and about which game last. */ coach?: CoachMemory;
   summary: CareerSummary | null;
 }
+/** `seen`: lessons already given. `game`: the last game talked about. `off`: you asked for quiet. */
+export interface CoachMemory { readonly seen: readonly string[]; readonly game?: number; readonly off?: boolean }
 export type CareerSave = Omit<CareerData, "world"> & { readonly world: PackedWorld };
 
 /** 40 until you first reach 2400, then 20 for good. */
@@ -173,9 +177,12 @@ export class Career {
     if (placement) { this.placed(r.score); return { game, summary: null }; }
     d.skills = applyAwards(d.skills, r.awards ?? []);
     d.bag = learnLine(d.bag, r.moves, turn.color, { elo: this.me.ratings[turn.speed], speed: turn.speed, openings: d.skills.levels.Openings }).bag;
-    if (turn.speed === "classical") d.energy = addEnergy(d.energy, -roundEnergy(d.skills.levels.Stamina));
+    const fresh = d.energy;
+    d.energy = addEnergy(fresh, -roundEnergy(d.skills.levels.Stamina, turn.speed));
+    const told: StoredGame = { ...game, energy: [fresh, d.energy] };
+    d.games = d.games.map((g) => (g.id === game.id ? told : g));
     a!.state = submit(a!.state, { kind: "game", score: r.score, ...(r.usedMs !== undefined && { usedMs: r.usedMs }) });
-    return { game, summary: this.settle() };
+    return { game: told, summary: this.settle() };
   }
   /** Games still waiting for their review, the latest first. */
   get unreviewed(): StoredGame[] { return this.data.games.filter((g) => g.insight); }
@@ -286,7 +293,7 @@ export class Career {
     news.push(...milestones(me, a.before, this.rank, dateOf(this.world)));
     const perf = performance(state, USER), notes: string[] = [];
     if (prize) notes.push(`$${prize.toLocaleString("en-US")} in prize money`);
-    if (rounds >= 9) notes.push("15 Stamina points for a long event");
+    for (const x of eventAwards(rounds)) notes.push(`${x.points} Stamina points for ${rounds >= 9 ? "a long event" : "going the distance"}`);
     const summary: EventSummary = {
       ...dateOf(this.world), event: entry.event, name: spec.name, place: row.rank, of: rows.length, score: team ? perf.score : row.score, games: team ? perf.games : row.games, performance: perf.performance, prize, change, norm, titles, winner: order[0]!, notes, state,
       top: rows.slice(0, 5).map((r) => ({ id: r.id, score: r.score, name: team ? r.team ?? teams(state)[r.id]!.country : this.person(r.id)?.name ?? "" })),
@@ -351,6 +358,8 @@ export class Career {
   blocked(activity: Activity, coach = false): string | null {
     if (this.days <= 0) return "No days left";
     if (coach && this.data.money < COACH_COST) return `A coach costs $${COACH_COST} a day`;
+    if (effortOf(activity) && this.data.energy < TOO_TIRED) return "You are too tired. Rest first";
+    if (activity === "drill" && this.data.puzzles.length < DRILL_NEEDS) return `Needs ${DRILL_NEEDS} positions you missed in your games`;
     if (activity === "review" && !this.data.canReview) return "Only just after an event";
     if (activity === "scout" && this.turn()?.kind !== "game") return "You have no opponent to scout yet";
     return null;
@@ -384,6 +393,7 @@ export class Career {
     const news = runWeek(w, simulated(rng), rng, mine);
     const next = nextWeek(w, rng);
     d.dayOfWeek = 0;
+    d.energy = addEnergy(d.energy, weekEnergy(this.age));
     if (next.newMonth) d.soloHistory.push({ ...dateOf(w), elo: this.me.ratings.classical, solo: this.soloStrength, ovr: overall(d.skills.levels), rank: this.rank });
     if (next.newYear) d.played = d.played.filter((k) => Number(k.split(":")[1]) >= w.year - 1);
     this.tell(...news, ...next.news);
@@ -420,7 +430,7 @@ export class Career {
   }
 }
 
-export interface Stage { readonly n: number; readonly name: string; readonly goal: string }
+export interface Stage { readonly n: number; readonly name: string; readonly goal: string; /** The ratings it runs between, where it is a matter of rating. */ readonly from?: number; readonly to?: number }
 const STAGES: readonly (readonly [number, string, string])[] = [
   [0, "Local", "Win a club night, then a section prize at the local open"], [1600, "State", "Contend for the state championship"], [2000, "National", "Reach 2200 and become a National Master"],
   [2200, "International", "Make your norms and become an International Master"], [2400, "Road to GM", "Make your norms and become a Grandmaster"], [2500, "Elite", "Reach Tata Steel, the Grand Swiss and the World Cup"], [2700, "Contender", "Play Norway Chess, Speed Chess and the Candidates"],
@@ -431,7 +441,8 @@ export function stageOf(c: Career): Stage {
   if (world.champions.classical === USER) return { n: 9, name: "Legacy", goal: "Defend your title, win the triple crown and chase the records" };
   if (world.challenger === USER) return { n: 8, name: "The match", goal: "Beat the champion over 14 games" };
   const i = STAGES.findLastIndex(([elo]) => c.me.ratings.classical >= elo), [, name, goal] = STAGES[i]!;
-  return { n: i + 1, name, goal };
+  const to = STAGES[i + 1]?.[0];
+  return { n: i + 1, name, goal, from: STAGES[i]![0], ...(to ? { to } : {}) };
 }
 export const skillOf = (c: Career, s: Skill) => c.data.skills.levels[s];
 export { cycleYear, speedOf };

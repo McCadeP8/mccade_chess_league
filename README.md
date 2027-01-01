@@ -28,6 +28,8 @@ Playable from the first club night to the World Championship. ✅ in the code. T
 | Olympiad, retirement and new generations | ✅ |
 | Opening book browser | ✅ |
 | Profile with statistics, records and badges | ✅ |
+| Phone and tablet layout | ✅ |
+| A coach and a guide in career mode | ✅ |
 
 ## Getting started
 
@@ -190,8 +192,10 @@ Other ways to improve:
 | Guess the move in famous games | Positional, Calculation |
 | Playing out endgames against the engine | Endgame |
 | Hiring a coach with prize money | Faster gains in a skill you choose |
-| Must-win games and long events | Composure, Stamina |
-| Finishing games without time trouble | Time management |
+| Playing games to the end, best without a blunder, and must-win games | Composure |
+| Playing games to the end without time trouble | Time management |
+| Clock drills: your missed positions, 20 seconds each | Time management, Composure |
+| Finishing events, and exercise | Stamina |
 
 Days between events are limited, so you choose between training, studying, scouting your next opponent and resting.
 
@@ -344,6 +348,8 @@ During an event, a **norm tracker** will show what you need: *"GM norm: 1½ from
 
 **You grow older.** Careers start at 16 unless you choose another age from 12 to 40. Age never weakens your moves, but from 40 you recover energy more slowly. You choose when to retire.
 
+**Your coach looks in between games.** At most one short message for each game you finish, and never over a board or a review. First come the lessons, once each: how the circle of playing and training works, puzzles, energy, rating, the three skills puzzles do not reach, money, solo strength, and titles. After that it speaks up when there is a reason, such as low energy, time trouble, wasted thinking, blunders, many puzzles due or a run of losses, and then not about the same thing for eight games. You can turn it off in the message or in the guide. The **Guide** page explains everything with your own numbers: what each skill gives you now and a few levels up, what grows it, and what energy, money and solo strength mean. Home and training suggest what to do with today. The rules are in `src/career/coaching.ts`, worked out from the same numbers the game uses.
+
 **You will not be alone.** A rival your own age joins your club on day one and climbs alongside you.
 
 ### Placement games
@@ -405,12 +411,26 @@ If someone qualifies twice, or the champion takes a place, it goes to the next e
 - **Who explains the structure?** Stockfish gives scores, not reasons, so the plans for common pawn structures are written by hand in `src/career/plans.ts`. No strong player has checked them yet.
 - **Which famous games?** Guess-the-move training uses elite games from Lichess broadcasts, which may be shared under CC BY-SA 4.0. `src/cli/buildFamous.ts` builds the set.
 
+## On a phone
+
+The game fits phones and tablets, upright or on their side. On a small screen the board, both clocks, the move list and the moves played share one screen with nothing to scroll, and everything else is in a sheet behind ☰. A dragged piece is lifted above your finger, and the square under it is outlined. In longer games a move in the list takes two taps, so a slip does not cost you the game. The screen stays awake during a game, and if you leave the browser on a phone the clocks wait for you. Career pages get a bar along the bottom. In your phone's browser, "Add to Home Screen" gives it an icon and the full screen.
+
+The layout is chosen in `src/ui/phone.tsx` and styled in `src/ui/phone.css`.
+
+## Quick game reviews
+
+Every quick game gets the same review as a career game: a grade for every move, accuracy, key moments and your clock. It opens from the result, or from the list of games in My Profile. The clock times and finished reviews of the latest 12 games are kept; an older one is worked out again when you open it. Reviews have their own copy of Stockfish, so a rematch never waits for one.
+
+## Fast games with insight
+
+In blitz and fast rapid the list of moves is there at once and keeps its order, moves that lose at least three pawns are crossed out early, and what was found while you waited is revealed smoothly instead of all at once. With the move list on, a bot takes at least 0.45 seconds over a move until its clock is under 20 seconds.
+
 ## Profile and statistics
 
 My Profile on the main menu covers quick games and each career. The same numbers are under Stats inside a career.
 
 - **Results**: score, form, streaks, records, and results by colour, speed, strength, length, opening, title, style and country.
-- **Quality**: accuracy, blunders, the best-move rate, each part of the game, comebacks and games that slipped away. These come from the look back after a game, so quick games need Insight on. Accuracy is the plain average of Lichess's published per-move formula, so it is not the same number Lichess shows.
+- **Quality**: accuracy, blunders, the best-move rate, each part of the game, comebacks and games that slipped away. These come from the look back after a game, which every finished game gets. Accuracy is the plain average of Lichess's published per-move formula, so it is not the same number Lichess shows.
 - **Moves and clock**: where your moves land, which pieces work and give mate, castling, long thinks and time trouble.
 - **Career**: events, prize money, each season, training and skill points.
 - **Badges**: 25 of them, counted from every game.
@@ -694,7 +714,7 @@ In long events the training days are rest days between rounds. You can use them 
 
 Small countries may not have enough players for a national field. Fill the remaining places with the closest-rated players from anywhere.
 
-**Energy** runs from 0 to 100. Each classical round costs 4, reduced by Stamina, and a rest day restores 15, or 10 from age 40. Low energy never touches your moves; knowledge just appears up to 50% more slowly.
+**Energy** runs from 0 to 100. A classical game costs 6, a rapid one 4 and a blitz one 1.5, reduced by Stamina. A training day costs 3, exercise 5, and scouting nothing. A rest day restores 20, or 14 from age 40, and every new week 12, or 8. That comes to about one rest day a week for someone who plays and trains all the time. Below 10 you are too tired to train. Low energy never touches your moves; knowledge just appears more slowly, in a straight line up to 50% at zero. (*tune*)
 
 **Career ratings:** career games always include the move list, signals and arrows, and they count. K is 40 until you reach 2400, then 20 for good. This climbs faster than FIDE's rules, which drop to 20 after 30 games for adults and to 10 at 2400. Other players use FIDE's. An event uses the ratings from its start and applies the changes at the end.
 
@@ -720,9 +740,11 @@ Small countries may not have enough players for a national field. Fill the remai
 | Playing the right move before its signal appears | 5 in that signal's skill |
 | Seeing a signal appear | 1 in that signal's skill |
 | A long think: over 5% of your budget on one move | 1 each in Calculation and Positional |
-| Finishing a classical game without time trouble | 5 Time management |
+| A full game (20 of your own moves) without time trouble | 5 Time management, 3 in rapid, 2 in blitz |
+| A full game | 2 Composure, 1 in blitz |
+| A full game without a blunder of 250 centipawns | 3 more Composure, 2 in rapid, 1 in blitz |
 | Winning or holding a must-win or must-draw game | 10 Composure |
-| Finishing an event of 9 rounds or more | 15 Stamina |
+| Finishing an event | 1 Stamina a round from 3 rounds, 15 from 9 |
 
 Points from signals and long thinks are limited to 30 a game, so stalling is never worth it.
 
@@ -731,12 +753,14 @@ Points from signals and long thinks are limited to 30 a game, so stalling is nev
 | Activity | What you do | Result |
 | --- | --- | --- |
 | Your missed positions | 10 puzzles | Up to 30 points across the skills they test |
+| Clock drill | Up to 10 missed positions, 20 seconds each. It does not change when they return as puzzles | 15 split between Time management and Composure |
 | Opening study | Learn 4 more half-moves of a line, then recall them | 10 Openings, and the line goes in your bag |
 | Endgame practice | Play one out against the engine | 15 Endgame |
 | Famous game | Guess a master's moves | 15 split between Positional and Calculation |
 | Review with opponent | After an event only | 15 split between Positional and Calculation |
+| Exercise | – | 15 Stamina |
 | Scout | See your next opponent's likely openings | Mark lines to prepare |
-| Rest | – | 15 energy |
+| Rest | – | 20 energy |
 
 A coach costs $200 a day and doubles one activity's points.
 

@@ -8,7 +8,7 @@ import { SoloChart } from "../career/career-chart";
 import { Card, dateText, money, ordinal, plural, Scroll, signed } from "../career/career-parts";
 import { Bars, Facts, StatsView, Tiles } from "./StatsView";
 
-const WORK: Record<(typeof ACTIVITIES)[number], string> = { puzzles: "Missed positions", opening: "Opening study", endgame: "Endgames", famous: "Famous games", review: "Review with an opponent", scout: "Scouting", rest: "Resting" };
+const WORK: Record<(typeof ACTIVITIES)[number], string> = { puzzles: "Missed positions", drill: "Clock drills", fitness: "Exercise", opening: "Opening study", endgame: "Endgames", famous: "Famous games", review: "Review with an opponent", scout: "Scouting", rest: "Resting" };
 export const CAREER_INSIGHT = "Every career game after placement is reviewed.";
 export function CareerStats({ career }: { career: Career }) {
   const games = useMemo(() => careerGames(career), [career, career.data.games]);

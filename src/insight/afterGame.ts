@@ -9,6 +9,7 @@ import { buildReview, type Review, type ReviewMove, type ReviewSignal, type Sign
 import { qualityNumbers, type QualityNumbers } from "../career/stats";
 import { gameAwards, type Award, type GameFacts } from "../career/skills";
 import type { Puzzle, Skill, Skills } from "../career/types";
+import type { Speed } from "../players/pool";
 import { bookMoves, openingName } from "../chess/openings";
 import type { MoveTime } from "../game/session";
 import { analysePosition, mateIn, worth, type PositionAnalysis } from "./analyse";
@@ -20,7 +21,7 @@ import { planAt } from "./thinker";
 
 /** How you were thinking in a game: enough to work out again what you saw. */
 export interface Played { readonly skills: Skills; readonly seed: number; readonly energy?: number; readonly startMs: number; readonly budgetMinutes: number; readonly elo: number; readonly heldMustResult?: boolean }
-export interface FinishedGame { readonly moves: readonly string[]; readonly color: "w" | "b"; readonly times: readonly MoveTime[]; readonly classical: boolean; readonly insight: Played; readonly from: string; readonly today: number }
+export interface FinishedGame { readonly moves: readonly string[]; readonly color: "w" | "b"; readonly times: readonly MoveTime[]; readonly speed: Speed; readonly insight: Played; readonly from: string; readonly today: number }
 export interface After { readonly review: Review; readonly quality: QualityNumbers; readonly puzzles: Puzzle[]; readonly awards: Award[]; readonly solo: { loss: number; moves: number }; readonly bag: Bag }
 
 /** Material won by the side to move along a line, counted where the captures stop. */
@@ -37,7 +38,8 @@ function gain(fen: string, line: readonly string[]): number {
   return quiet;
 }
 const KIND = { onlyMove: "only", mate: "mate", tactic: "tactic", danger: "danger" } as const satisfies Record<string, SignalKind>;
-const TEMPTING = 8, MOST_TRAPS = 6;
+/** A move that throws away this many centipawns is a blunder, for Composure. */
+const BLUNDER = 250, TEMPTING = 8, MOST_TRAPS = 6;
 
 export async function afterGame(engine: Engine, g: FinishedGame, o: { known?: ReadonlyMap<number, PositionAnalysis>; bag: () => Bag; ms?: number; signal?: AbortSignal; onPart?: (r: Review) => void }): Promise<After | null> {
   const chess = new Chess(), mine: { ply: number; fen: string; san: string; uci: string; before: string[]; book: boolean }[] = [], ucis: string[] = [];
@@ -93,7 +95,7 @@ export async function afterGame(engine: Engine, g: FinishedGame, o: { known?: Re
     }
     const trickiest = new Set(moves.flatMap((m) => m.traps.map((t) => ({ m, t }))).sort((x, y) => Number(y.t.san === y.m.played) - Number(x.t.san === x.m.played) || y.t.loss - x.t.loss).slice(0, MOST_TRAPS).map((x) => x.t));
     const puzzles = makePuzzles(reports, g.from, g.today), name = openingName([...g.moves]);
-    const awards = gameAwards({ classical: g.classical, moves: facts, timeTrouble: g.times.some((t) => t.clockMs < how.startMs * 0.1), ...(how.heldMustResult ? { heldMustResult: true } : {}) });
+    const awards = gameAwards({ speed: g.speed, moves: facts, steady: !reports.some((r) => r.loss >= BLUNDER), timeTrouble: g.times.some((t) => t.clockMs < how.startMs * 0.1), ...(how.heldMustResult ? { heldMustResult: true } : {}) });
     const review = buildReview({ moves: moves.map((m) => ({ ...m, traps: m.traps.filter((t) => trickiest.has(t)) })), budgetMs, openings: name ? [name] : [], corrections, puzzles });
     return { review, quality: qualityNumbers(moves, review), puzzles, awards, solo, bag };
   }

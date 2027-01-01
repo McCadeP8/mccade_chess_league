@@ -3,12 +3,15 @@ import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, use
 import { Career, type CareerSave, type EventSummary, type Person, type StoredGame } from "../../career/career";
 import { CareerStore, type Slot } from "../../career/store";
 import type { Options } from "../store";
+import { Sheet, useMedia } from "../phone";
 import type { Look } from "../themes";
 import { Calendar } from "./Calendar";
+import { Coach } from "./Coach";
 import { CareerExtra } from "./career-parts";
 import { CareerContext, useCareer, type CareerUI, type CareerView } from "./context";
 import { EventPage } from "./EventPage";
 import { Games } from "./Games";
+import { Guide } from "./Guide";
 import { Hall } from "./Hall";
 import { Home } from "./Home";
 import { MyPage } from "./MyPage";
@@ -29,7 +32,7 @@ const newSeed = () => Math.floor(Math.random() * 2 ** 31), HOME: CareerView = { 
 /** One store for the page, so reads wait for earlier writes. The careers opened since then: a review still being worked out may finish after you have left, and must never save over a newer career. */
 const store: Store = new CareerStore<CareerSave, unknown>(), live = new Map<Slot, Career>();
 /** What a retired career can still look at. */
-const AFTER: readonly CareerView["at"][] = ["hall", "rankings", "player", "news", "games", "stats", "review", "retire"];
+const AFTER: readonly CareerView["at"][] = ["hall", "rankings", "player", "news", "games", "stats", "review", "retire", "guide"];
 
 /** A screen that fails must not take the career with it: everything is saved. */
 class Guard extends Component<{ children: ReactNode; onHome: () => void }, { failed: boolean }> {
@@ -37,10 +40,28 @@ class Guard extends Component<{ children: ReactNode; onHome: () => void }, { fai
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? <section className="c-page"><p className="note bad" role="alert">This screen could not be shown. Your career is saved.</p><button className="pill" onClick={() => { this.setState({ failed: false }); this.props.onHome(); }}>Home</button></section> : this.props.children; }
 }
+const ICON: Partial<Record<CareerView["at"], string>> = { home: "♔", event: "♞", calendar: "♞", training: "♜", me: "♙", rankings: "♛", news: "♝", games: "♟", guide: "?", retire: "♔", hall: "♛", stats: "♜" };
+/** Below this width the pages are a bar along the bottom, where a thumb reaches, and the rest are behind "More". */
+const NARROW = "(max-width: 760px)";
 export function CareerNav() {
+  const narrow = useMedia(NARROW), [more, setMore] = useState(false);
   const { career, view, go, exit } = useCareer(), { phase } = career.data, busy = phase === "event";
   const items: (readonly [CareerView & { at: string }, string])[] = phase === "retired" ? [[{ at: "retire" }, "Your career"], [{ at: "hall" }, "Hall of Fame"], [{ at: "stats" }, "Stats"], [{ at: "rankings" }, "Rankings"], [{ at: "news" }, "News"], [{ at: "games" }, "Games"]]
-    : [[HOME, "Home"], ...(phase === "placement" ? [] : [...(busy ? [[{ at: "event" }, "Event"] as const] : []), [{ at: "calendar" }, "Calendar"] as const, [{ at: "training" }, "Training"] as const]), [{ at: "rankings" }, "Rankings"], [{ at: "news" }, "News"], [{ at: "me" }, "You"], [{ at: "games" }, "Games"]];
+    : [[HOME, "Home"], ...(phase === "placement" ? [] : [...(busy ? [[{ at: "event" }, "Event"] as const] : []), [{ at: "calendar" }, "Calendar"] as const, [{ at: "training" }, "Training"] as const]), [{ at: "rankings" }, "Rankings"], [{ at: "news" }, "News"], [{ at: "me" }, "You"], [{ at: "games" }, "Games"], [{ at: "guide" }, "Guide"]];
+  if (narrow) {
+    // In an event the calendar can wait: it is the event you go back to.
+    const first = items.filter(([v]) => (phase === "retired" ? true : ["home", busy ? "event" : "calendar", "training", "me"].includes(v.at))).slice(0, 4), rest = items.filter((x) => !first.includes(x)), here = rest.find(([v]) => v.at === view.at);
+    return <>
+      <nav className="c-tabs" aria-label="Career">
+        {first.map(([v, name]) => <button key={v.at} className={view.at === v.at ? "on" : ""} aria-current={view.at === v.at ? "page" : undefined} onClick={() => go(v)}><span aria-hidden="true">{ICON[v.at]}</span>{name}</button>)}
+        <button className={here ? "on" : ""} aria-haspopup="dialog" onClick={() => setMore(true)}><span aria-hidden="true">☰</span>{here?.[1] ?? "More"}</button>
+      </nav>
+      {more && <Sheet title="More" onClose={() => setMore(false)}><div className="c-more">
+        {rest.map(([v, name]) => <button key={v.at} className={view.at === v.at ? "on" : ""} onClick={() => { setMore(false); go(v); }}><span aria-hidden="true">{ICON[v.at]}</span>{name}</button>)}
+        <button onClick={exit}><span aria-hidden="true">←</span>Main menu</button>
+      </div></Sheet>}
+    </>;
+  }
   return <nav className="c-nav" aria-label="Career">{items.map(([v, name]) => <button key={v.at} className={view.at === v.at ? "on" : ""} aria-current={view.at === v.at ? "page" : undefined} onClick={() => go(v)}>{name}</button>)}<button className="c-exit" onClick={exit}>Main menu</button></nav>;
 }
 
@@ -90,6 +111,7 @@ export function CareerApp({ look, options, onExit }: { look: Look; options: Opti
       case "summary": return <Summary summary={view.summary} />;
       case "training": return <Training />;
       case "review": return <ReviewScreen key={view.gameId} gameId={view.gameId} />;
+      case "guide": return <Guide />;
       case "book": return <BookBrowser onBack={back} />;
       case "rankings": return <Rankings />;
       case "player": return <PlayerPage key={view.id} id={view.id} />;
@@ -102,8 +124,9 @@ export function CareerApp({ look, options, onExit }: { look: Look; options: Opti
     }
   };
   return provide(
-    <div className="menu career" ref={frame}><div className="menu-stage" aria-hidden="true" />
+    <div className={`menu career inside at-${view.at}`} ref={frame}><div className="menu-stage" aria-hidden="true" />
       <div className="c-shell"><CareerNav />{warning}<main ref={main} tabIndex={-1}><Guard key={views.length + view.at} onHome={() => go(HOME)}><Suspense fallback={wait}>{screen()}</Suspense></Guard></main></div>
+      <Coach />
     </div>,
   );
 }

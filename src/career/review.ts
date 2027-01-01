@@ -53,7 +53,7 @@ export interface ReviewInput {
 
 export interface TurningPoint { readonly ply: number; readonly played: string; readonly better: string; /** Expected result, 0 to 100, with the best move and after yours. */ readonly before: number; readonly after: number; readonly line: readonly string[]; readonly punished: readonly string[]; readonly why: string }
 export interface TrapItem extends ReviewTrap { readonly ply: number; readonly fellForIt: boolean }
-export interface MissedItem { readonly ply: number; readonly kind: SignalKind; readonly detail?: string; readonly played: string; readonly best: string; /** shown: you saw it. later: needed this much more thought. */ readonly was: "shown" | "later"; readonly moreMs?: number }
+export interface MissedItem { readonly ply: number; readonly kind: SignalKind; readonly detail?: string; readonly played: string; readonly best: string; /** shown: you saw it. later: needed this much more thought. */ readonly was: "shown" | "later" | "alone"; readonly moreMs?: number }
 export interface FoundItem { readonly ply: number; readonly san: string; readonly kind: SignalKind | "best"; readonly text: string }
 export interface ClockItem { readonly ply: number; readonly san: string; readonly thinkMs: number; /** Time after the last useful thing appeared. */ readonly idleMs: number; readonly verdict: "paid" | "wasted" | "hurried" | "" }
 export interface Review {
@@ -70,6 +70,12 @@ const MIN_SWING = 5, SMALL_LOSS = 30, SHOWN: Record<SignalKind, string> = {
 const isMate = (line: readonly string[]) => line.some((s) => s.endsWith("#"));
 const lossOf = (m: ReviewMove) => Math.max(0, m.bestCp - m.playedCp);
 const isBest = (m: ReviewMove) => m.played === m.best || m.also.includes(m.played);
+/** The review of a game played without the move list and signals: what there was to find, and nothing about what was shown or when. */
+export const withoutInsight = (r: Review): Review => ({
+  ...r, traps: r.traps.filter((t) => t.fellForIt), walkedPast: r.walkedPast.map(({ moreMs: _, ...m }) => ({ ...m, was: "alone" as const })),
+  found: r.found.map((f) => ({ ...f, text: f.kind === "best" ? `${f.san} was the best move, and nothing else came close` : `${f.san} was ${SHOWN[f.kind]}` })),
+  clock: { ...r.clock, wastedMs: 0, moves: r.clock.moves.map((m) => ({ ...m, verdict: "" as const })) }, bag: { ...r.bag, corrections: [] }, puzzles: [],
+});
 /** Danger has many answers, so any move that loses little will do. Everything else needs the right move. */
 const solved = (m: ReviewMove, kind: SignalKind) => isBest(m) || (kind === "danger" && lossOf(m) < SMALL_LOSS);
 /** Plan cards have no right move, so they cannot be found or missed. */

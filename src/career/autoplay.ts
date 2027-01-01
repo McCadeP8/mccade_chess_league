@@ -26,7 +26,7 @@ export function playOut(c: Career, robot: Robot, rng: Rng): EventSummary | null 
     else {
       const score = playGame(c, robot.strength(c), rng), classical = t.speed === "classical";
       // A typical game teaches something: about 25 points from signals, long thinks and a tidy clock.
-      const awards = robot.train && classical ? [{ skill: "Tactics" as const, points: 8, why: "" }, { skill: "Calculation" as const, points: 8, why: "" }, { skill: "Positional" as const, points: 6, why: "" }, { skill: "Composure" as const, points: 3, why: "" }, { skill: "Time management" as const, points: 5, why: "" }] : [];
+      const awards = robot.train && classical ? [{ skill: "Tactics" as const, points: 8, why: "" }, { skill: "Calculation" as const, points: 8, why: "" }, { skill: "Positional" as const, points: 6, why: "" }, { skill: "Composure" as const, points: 5, why: "" }, { skill: "Time management" as const, points: 5, why: "" }] : [];
       last = c.finishGame({ score, how: "simulated", moves: ["e4", "e5", "Nf3", "Nc6"], usedMs: 480_000, awards }).summary;
       if (robot.train && classical) missed(c, rng);
     }
@@ -47,6 +47,8 @@ export function trainAll(c: Career, rng: Rng): void {
     if (due.length >= 6) { c.train("puzzles", { tried: due, solved: due.filter(() => rng() < 0.7), coach: c.data.money > 1500 }); continue; }
     const lv = c.data.skills.levels, weakest = [...SKILLS].sort((a, b) => lv[a] - lv[b])[0]!, coach = c.data.money > 1500;
     if (weakest === "Openings") c.train("opening", { coach });
+    else if (weakest === "Stamina") c.train("fitness", { coach });
+    else if ((weakest === "Time management" || weakest === "Composure") && !c.blocked("drill")) c.train("drill", { coach, solved: c.data.puzzles.slice(0, 7) });
     else if (weakest === "Endgame") c.train("endgame", { coach });
     else if (c.data.canReview) c.train("review", { coach });
     else c.train("famous", { coach });
